@@ -22,8 +22,10 @@ It only gates the dial — it has no effect on whether leads get queued.
 client-local), read by `agents/iris/retirement.ts`. From the start of that day she places no calls (`placeCall` and
 inbound `handleInboundCall` refuse), sends no texts (inbound SMS and post-call texts), queues no new leads, closes any due
 queue row as `skipped`, and runs none of her watchers (ASAP, callback, no-show, stuck-lead, daily follow-up, cohort,
-pattern digest). Her last report is the morning summary (and the nightly lead review before it) on that day, signed off
-"this is my last report"; from the next day neither runs. Nothing is deleted: GHL notes, tags and stages stay as they
+pattern digest). Her last report is the morning summary (and the nightly lead review before it) on that day: no "Today"
+section, an "Overall results" block since her first call (leads worked, calls, reached, live transfers, appointments,
+texts; `gatherLifetime` in `daily-summary.ts`), and a "this is my last report" sign-off; from the next day neither runs.
+Texts are a floor: only conversation replies and callback texts are logged, not the one-off follow-up after a missed call. Nothing is deleted: GHL notes, tags and stages stay as they
 were. Remove the line to bring her back. Not covered, on purpose: Ember (separate agent, still texts and answers
 replies), the Slack persona (answers questions, no longer able to place a call), the watchdog (still alerts on real
 problems), and the Vapi number itself (an inbound caller now hears "can't take your call" — point the number elsewhere in
