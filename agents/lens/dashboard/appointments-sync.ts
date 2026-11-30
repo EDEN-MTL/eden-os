@@ -9,6 +9,7 @@
 import { query } from "../../../shared/db";
 import { getGhlConfig, listCalendarEvents, listCalendars } from "../../../shared/ghl";
 import { clientsWithLens } from "./clients";
+import { isClientRetired } from "../../../shared/retirement";
 
 export type AppointmentStatus = "booked" | "confirmed" | "attended" | "no_show" | "cancelled" | "invalid" | "deleted";
 
@@ -114,6 +115,7 @@ export async function syncAppointments(clientId: string, from: Date, to: Date): 
 /** Scheduler entry point: the rolling window, for every client Lens covers. One client failing never stops the next. */
 export async function runAppointmentSync(now: Date = new Date()): Promise<void> {
   for (const clientId of clientsWithLens()) {
+    if (isClientRetired(clientId)) continue; // retiredOn: no more syncing for a retired client (its history stays)
     try {
       const n = await syncAppointments(clientId, new Date(now.getTime() - 120 * DAY_MS), new Date(now.getTime() + 60 * DAY_MS));
       console.log(`[LENS] Synced ${n} appointments for ${clientId}.`);

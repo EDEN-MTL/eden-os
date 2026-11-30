@@ -11,6 +11,7 @@ import { handleEmailReply, handleReply } from "../agents/quarry/outreach";
 import { getLeadByGhlContactId, updateLead } from "../agents/quarry/store";
 import { loadQuarryConfig } from "../agents/quarry/config";
 import { irisHandleInboundSms } from "../agents/iris/sms";
+import { isClientRetired } from "../shared/retirement";
 import { emberHandleInboundMessage, emberHandleStageUpdate, emberHandleTagUpdate, emberMarkInboundSeen } from "../agents/ember/webhooks";
 
 /** Which client a GHL location belongs to — same lookup as Scout's, kept local so this file doesn't pull in Scout's event subscribers. */
@@ -52,6 +53,12 @@ export function createGHLRouter(): Router {
     console.log(`[GHL] Contact webhook received:`, data.type || "unknown");
 
     try {
+      // A retired client (retiredOn) sends nothing in: no new lead, no transfer or appointment post.
+      const eventClientId = data.locationId ? clientIdForGhlLocation(data.locationId) : null;
+      if (eventClientId && isClientRetired(eventClientId)) {
+        console.log(`[GHL] Ignoring ${data.type} for ${eventClientId}: retired from EDEN OS.`);
+        return;
+      }
       switch (data.type) {
         case "ContactCreate":
           // New lead — Scout picks this up. pipelineStageId is what

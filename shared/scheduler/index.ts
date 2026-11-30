@@ -40,6 +40,7 @@ import { canApproveFromSlack, flagBlocks, runApprovalNudges } from "../../agents
 import { adsManagerUrl, slackLink } from "../../agents/forge/ads/links";
 import { ageFooter, createdChain } from "../../agents/forge/ads/age";
 import { listEmberClientIds, loadEmberConfig } from "../../agents/ember/config";
+import { isClientRetired } from "../retirement";
 import { runEmberScanForClient } from "../../agents/ember/scan";
 import { sendPendingForClient } from "../../agents/ember/send";
 import { pollRepliesForClient } from "../../agents/ember/replies";
@@ -48,7 +49,8 @@ const TIMEZONE = SCHEDULER_TIMEZONE;
 
 async function listMetaClientIds(): Promise<string[]> {
   const rows = await query<{ client_id: string }>(`SELECT DISTINCT client_id FROM meta_credentials`);
-  return rows.map((r) => r.client_id);
+  // A retired client (retiredOn) is no longer synced, reported on or have rules run for it.
+  return rows.map((r) => r.client_id).filter((id) => !isClientRetired(id));
 }
 
 function loadClientJson(clientId: string): any | null {

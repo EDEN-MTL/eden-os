@@ -1,6 +1,8 @@
 {
   "clientId": "3-percent-east-coast",
   "clientName": "3 Percent East Coast",
+  "retiredOn": "2026-12-02",
+  "retiredOnNote": "Mark and Jacob, 2026-12-01: 3 Percent East Coast is retired from EDEN OS from the start of this day (client-local). No agent works the account: Iris places no calls or texts and queues nothing (her last report is the morning summary on this day), Ember sends nothing, Forge and Lens stop syncing and reporting, Scout takes no new leads. Nothing is deleted. Remove this line to bring the client back. See shared/retirement.ts.",
   "industry": "real-estate",
   "market": {
     "city": "St. John's",
@@ -138,8 +140,6 @@
   "iris": {
     "inboundPhoneNumberId": "9e60ef71-73b4-4124-b59b-b7f7c829e8bc",
     "inboundPhoneNumberIdNote": "Vapi's phone-number id for +17097013598 — confirmed live via GET /phone-number/{id}, 2026-09-29. This is the SAME number Iris calls out from; GHL's own location has no separate tracked line for this client. Lets agents/iris/inbound.ts resolve which client an inbound assistant-request belongs to without hardcoding it.",
-    "retiredOn": "2026-12-02",
-    "retiredOnNote": "Mark, 2026-12-01: Iris stops everything for this client from the start of this day (client-local): no calls, texts, queueing or watchers. Her last report is the morning summary on this day. Remove this line to bring her back. See agents/iris/retirement.ts.",
     "noCallDates": ["2026-10-12"],
     "noCallDatesNote": "Mark, 2026-10-12: Canadian Thanksgiving — Iris places no calls. Dates are local to this client's timezone; due calls roll to the next open day at 10am. Add future holidays here.",
     "timezone": "America/St_Johns",

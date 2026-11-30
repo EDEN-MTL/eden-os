@@ -24,6 +24,7 @@ import { assignedAgentName } from "./assigned";
 import { NurtureLead } from "./types";
 import { readFileSync } from "fs";
 import { join } from "path";
+import { isClientRetired } from "../../shared/retirement";
 
 function clientName(clientId: string): string {
   try {
@@ -34,6 +35,7 @@ function clientName(clientId: string): string {
 }
 
 function enabledConfig(lead: NurtureLead) {
+  if (isClientRetired(lead.clientId)) return null; // retiredOn: no reply, reactivation or stage handling for a retired client
   const config = loadEmberConfig(lead.clientId);
   return config?.enabled ? config : null;
 }

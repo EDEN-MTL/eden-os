@@ -4,7 +4,7 @@ const fsMock = vi.hoisted(() => ({ readFileSync: vi.fn() }));
 vi.mock("fs", () => fsMock);
 
 // vitest.setup.ts replaces this module with an always-active stub; these tests need the real one.
-const { isIrisRetired, isFinalReportDay, mayStillReport } = await vi.importActual<typeof import("./retirement")>("./retirement");
+const { isClientRetired, isFinalReportDay, mayStillReport } = await vi.importActual<typeof import("./retirement")>("./retirement");
 
 /** Mark, 2026-12-01: stop everything from tomorrow, with one last report that day. */
 function clientFile(iris: Record<string, unknown>) {
@@ -17,18 +17,18 @@ const START = new Date("2026-12-02T03:30:00.000Z"); // Dec 2, 00:00 local
 const REPORT = new Date("2026-12-02T11:45:00.000Z"); // Dec 2, 8:15 local: the last report
 const NEXT_DAY = new Date("2026-12-03T11:45:00.000Z"); // Dec 3, 8:15 local
 
-describe("retiring Iris from a client (iris.retiredOn)", () => {
+describe("retiring a client from EDEN OS (retiredOn)", () => {
   beforeEach(() => clientFile({ retiredOn: "2026-12-02", timezone: "America/St_Johns" }));
 
   it("is not retired until local midnight on the date", () => {
-    expect(isIrisRetired("c", BEFORE)).toBe(false);
-    expect(isIrisRetired("c", START)).toBe(true);
-    expect(isIrisRetired("c", NEXT_DAY)).toBe(true);
+    expect(isClientRetired("c", BEFORE)).toBe(false);
+    expect(isClientRetired("c", START)).toBe(true);
+    expect(isClientRetired("c", NEXT_DAY)).toBe(true);
   });
 
   it("counts the day in the client's timezone, not UTC", () => {
     // 01:00 UTC on Dec 2 is still the evening of Dec 1 in St. John's.
-    expect(isIrisRetired("c", new Date("2026-12-02T01:00:00.000Z"))).toBe(false);
+    expect(isClientRetired("c", new Date("2026-12-02T01:00:00.000Z"))).toBe(false);
   });
 
   it("lets the last report run on the retirement day, and none after it", () => {
@@ -40,10 +40,18 @@ describe("retiring Iris from a client (iris.retiredOn)", () => {
     expect(isFinalReportDay("c", BEFORE)).toBe(false);
   });
 
+  it("reads a top-level retiredOn, and the older iris.retiredOn for a client that retires only Iris", () => {
+    fsMock.readFileSync.mockReturnValue(JSON.stringify({ retiredOn: "2026-12-02", iris: { timezone: "America/St_Johns" } }));
+    expect(isClientRetired("c", START)).toBe(true);
+    expect(isClientRetired("c", BEFORE)).toBe(false);
+    fsMock.readFileSync.mockReturnValue(JSON.stringify({ iris: { retiredOn: "2026-12-02", timezone: "America/St_Johns" } }));
+    expect(isClientRetired("c", START)).toBe(true);
+  });
+
   it("falls back to St. John's when the client has no timezone", () => {
     clientFile({ retiredOn: "2026-12-02" });
-    expect(isIrisRetired("c", BEFORE)).toBe(false);
-    expect(isIrisRetired("c", START)).toBe(true);
+    expect(isClientRetired("c", BEFORE)).toBe(false);
+    expect(isClientRetired("c", START)).toBe(true);
   });
 });
 
@@ -54,7 +62,7 @@ describe("a client that is not retired", () => {
     ["a date in the wrong shape", { retiredOn: "12/02/2026" }],
   ])("is never retired with %s, and always reports", (_label, iris) => {
     clientFile(iris);
-    expect(isIrisRetired("c", NEXT_DAY)).toBe(false);
+    expect(isClientRetired("c", NEXT_DAY)).toBe(false);
     expect(mayStillReport("c", NEXT_DAY)).toBe(true);
     expect(isFinalReportDay("c", NEXT_DAY)).toBe(false);
   });
@@ -63,7 +71,7 @@ describe("a client that is not retired", () => {
     fsMock.readFileSync.mockImplementation(() => {
       throw new Error("ENOENT");
     });
-    expect(isIrisRetired("c", NEXT_DAY)).toBe(false);
+    expect(isClientRetired("c", NEXT_DAY)).toBe(false);
     expect(mayStillReport("c", NEXT_DAY)).toBe(true);
   });
 });
