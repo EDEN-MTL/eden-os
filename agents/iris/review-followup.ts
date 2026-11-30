@@ -28,6 +28,7 @@ import { queueColdLeadSweep } from "./dial-pending";
 import { checkHumanTouch, DEFAULT_HUMAN_HANDS_OFF_DAYS } from "./human-touch";
 import { Finding, FindingKind, isWithAgentStage, latestReview } from "./lead-review";
 import { loadIrisConfig } from "./index";
+import { isIrisRetired } from "./retirement";
 
 /** A review is a day old at most when it is acted on; older than this and the facts may have moved on. */
 export const REVIEW_MAX_AGE_MS = 36 * 3_600_000;
@@ -198,6 +199,7 @@ export async function runDailyLeadFollowUpAll(): Promise<void> {
   for (const f of files.filter((x) => x.endsWith(".json"))) {
     const clientId = f.replace(/\.json$/, "");
     if (!loadIrisConfig(clientId)?.dailyFollowUp?.enabled) continue;
+    if (isIrisRetired(clientId)) continue;
     try {
       const result = await runDailyLeadFollowUp(clientId);
       console.log(`[DAILY-FOLLOWUP] ${clientId}: ${result.skipped ?? `${result.queued.length} lined up, ${result.forAPerson.length} for a person`}.`);

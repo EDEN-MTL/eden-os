@@ -32,6 +32,7 @@ import { linkLineFor } from "./links";
 import { checkHumanTouch, DEFAULT_HUMAN_HANDS_OFF_DAYS } from "./human-touch";
 import { NO_SHOW_SOURCE, NoShowContext, buildNoShowText, describeMissedDay, readAppointments } from "./no-show-state";
 import { CallIntent } from "./qualification";
+import { isIrisRetired } from "./retirement";
 
 /** After the text, wait at least this long for a reply before the first call. */
 const FIRST_CALL_MIN_HOURS = 3;
@@ -94,7 +95,8 @@ function clientIdsWithNoShowFollowUp(): string[] {
   } catch {
     return [];
   }
-  return files.filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, "")).filter((id) => loadIrisConfig(id)?.noShowFollowUp);
+  return files.filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, "")).filter((id) => !isIrisRetired(id))
+    .filter((id) => loadIrisConfig(id)?.noShowFollowUp);
 }
 
 /** Entry point called by the scheduler. One client failing never stops the next. */

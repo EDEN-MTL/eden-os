@@ -27,6 +27,8 @@ vi.mock("fs", async (importOriginal) => {
 
 import { chatWithTools } from "../../shared/claude";
 import { irisAgent } from "./index";
+import { eventBus } from "../../shared/events";
+import { isIrisRetired } from "./retirement";
 
 function toolUseBlock(id: string, name: string, input: any) {
   return { type: "tool_use" as const, id, name, input };
@@ -462,5 +464,28 @@ describe("Iris Slack tools — iris_calls_today", () => {
     expect(toolResult.calls[0].direction).toBe("inbound");
     expect(toolResult.calls[0].name).toBe("(unknown name)");
     expect(ghl.getContact).not.toHaveBeenCalled();
+  });
+});
+
+describe("a new lead for a client Iris is retired from (Mark, 2026-12-01)", () => {
+  const newLead = { contactId: "c-new", name: "Pat Example", phone: "+17095550100", firstTouch: true, intent: "buyer" };
+  const queued = () => db.query.mock.calls.filter((c) => /INSERT INTO iris_pending_calls/.test(String(c[0])));
+  const arrive = async () => {
+    eventBus.publish("lead.enriched", "scout", "3-percent-east-coast", newLead);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+
+  it("is queued for a call as usual while she is active", async () => {
+    db.query.mockResolvedValue([]);
+    await arrive();
+    expect(queued()).toHaveLength(1);
+  });
+
+  it("is not queued once she is retired: no row, so no call and no text", async () => {
+    db.query.mockResolvedValue([]);
+    vi.mocked(isIrisRetired).mockReturnValue(true);
+    await arrive();
+    expect(queued()).toHaveLength(0);
+    vi.mocked(isIrisRetired).mockReturnValue(false);
   });
 });

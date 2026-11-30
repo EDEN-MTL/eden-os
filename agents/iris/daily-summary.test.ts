@@ -10,6 +10,7 @@ const fsMock = vi.hoisted(() => ({ readdirSync: vi.fn(() => ["3pc.json"]) }));
 vi.mock("fs", () => fsMock);
 vi.mock("../../webhooks/vapi-webhook", () => ({ hitCallScreener: () => false, hitVoicemailGreeting: () => false }));
 
+import { isFinalReportDay, mayStillReport } from "./retirement";
 import { formatDailySummary, gatherSummary, reviewForSummary, runDailySummary, type SummaryData } from "./daily-summary";
 
 const base = (over: Partial<SummaryData> = {}): SummaryData => ({
@@ -107,6 +108,28 @@ describe("gatherSummary and runDailySummary", () => {
     await runDailySummary(NOW);
     expect(slack.sendMessage).toHaveBeenCalledTimes(1);
     expect((slack.sendMessage.mock.calls[0] as unknown as [string, { channel: string }])[1].channel).toBe("C-ops");
+  });
+
+  it("signs off on the retirement day: the last report says it is the last", async () => {
+    vi.mocked(isFinalReportDay).mockReturnValue(true);
+    await runDailySummary(NOW);
+    const text = (slack.sendMessage.mock.calls[0] as unknown as [string, { text: string }])[1].text;
+    expect(text).toMatch(/Iris morning summary/);
+    expect(text).toMatch(/This is my last report/);
+    vi.mocked(isFinalReportDay).mockReturnValue(false);
+  });
+
+  it("an ordinary day carries no sign-off", async () => {
+    await runDailySummary(NOW);
+    expect((slack.sendMessage.mock.calls[0] as unknown as [string, { text: string }])[1].text).not.toMatch(/last report/);
+  });
+
+  it("posts nothing, and claims no day, once the retirement day has passed", async () => {
+    vi.mocked(mayStillReport).mockReturnValue(false);
+    await runDailySummary(NOW);
+    expect(slack.sendMessage).not.toHaveBeenCalled();
+    expect(db.query.mock.calls.some((c) => /INSERT INTO daily_summaries/.test(String(c[0])))).toBe(false);
+    vi.mocked(mayStillReport).mockReturnValue(true);
   });
 
   it("does not post a second time for the same day", async () => {

@@ -13,6 +13,7 @@ import { localDayBounds } from "./teammate-calls";
 import { reviewCall } from "./call-review";
 import { callAnswered } from "./followup-cohort";
 import { latestReview } from "./lead-review";
+import { mayStillReport, isFinalReportDay } from "./retirement";
 
 export interface SummaryCall {
   name: string;
@@ -182,6 +183,7 @@ function clientIdsWithSummary(): string[] {
 export async function runDailySummary(now: Date = new Date()): Promise<void> {
   for (const clientId of clientIdsWithSummary()) {
     try {
+      if (!mayStillReport(clientId, now)) continue; // the report on the retirement day is her last
       const config = loadIrisConfig(clientId)!;
       const timeZone = config.timezone || "America/St_Johns";
       const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -194,7 +196,10 @@ export async function runDailySummary(now: Date = new Date()): Promise<void> {
       const hooks = await import("../../webhooks/vapi-webhook");
       const isMachine = (raw: any) => hooks.hitCallScreener(raw) || hooks.hitVoicemailGreeting(raw);
       const data = await gatherSummary(clientId, now, timeZone, isMachine);
-      await sendMessage("iris", { channel: config.dailySummary!.channel, text: formatDailySummary(data) });
+      const sendOff = isFinalReportDay(clientId, now)
+        ? "\n\n🏁 *This is my last report.* From today I've stopped working this account: no calls, no texts, no follow-ups. Nothing has been deleted — every lead's notes and history are still in GHL."
+        : "";
+      await sendMessage("iris", { channel: config.dailySummary!.channel, text: formatDailySummary(data) + sendOff });
     } catch (error) {
       console.error(`[SUMMARY] ${clientId}:`, error instanceof Error ? error.message : error);
     }

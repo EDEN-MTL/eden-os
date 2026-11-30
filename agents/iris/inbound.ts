@@ -29,6 +29,7 @@ import { loadClientBranding, loadIrisConfig } from "./index";
 import { buildInboundAssistantConfig, PlaceCallParams } from "./calling";
 import { buildLeadQualificationPrompt, extractFirstName } from "./scripts";
 import { callbackCalendarForIntent, transferNumberForIntent } from "./qualification";
+import { isIrisRetired } from "./retirement";
 
 export interface VapiAssistantRequestResponse {
   assistant?: VapiAssistantConfig;
@@ -138,6 +139,10 @@ export async function handleInboundCall(message: Record<string, any>): Promise<V
     if (!config || !branding || !scoutConfig) {
       console.warn(`[IRIS] Missing iris/branding/scout config for ${clientId} — cannot answer inbound call.`);
       return { error: "Sorry, we're not able to take your call right now. Please try again shortly." };
+    }
+
+    if (isIrisRetired(clientId)) {
+      return { error: `Thanks for calling ${branding.brandName} — we can't take your call right now. Please try again shortly.` };
     }
 
     if (!(await isCallingEnabled(clientId))) {

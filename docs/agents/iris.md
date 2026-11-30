@@ -18,6 +18,18 @@ on the next Render deploy. Validate on `eden-sub-account-one` first.
 Kill switch: `npx tsx scripts/disable-iris-calling.ts <clientId>` (enable script mirrors it).
 It only gates the dial — it has no effect on whether leads get queued.
 
+**Retiring Iris from a client** (Mark, 2026-12-01, `3-percent-east-coast`): one date, `iris.retiredOn` ("YYYY-MM-DD",
+client-local), read by `agents/iris/retirement.ts`. From the start of that day she places no calls (`placeCall` and
+inbound `handleInboundCall` refuse), sends no texts (inbound SMS and post-call texts), queues no new leads, closes any due
+queue row as `skipped`, and runs none of her watchers (ASAP, callback, no-show, stuck-lead, daily follow-up, cohort,
+pattern digest). Her last report is the morning summary (and the nightly lead review before it) on that day, signed off
+"this is my last report"; from the next day neither runs. Nothing is deleted: GHL notes, tags and stages stay as they
+were. Remove the line to bring her back. Not covered, on purpose: Ember (separate agent, still texts and answers
+replies), the Slack persona (answers questions, no longer able to place a call), the watchdog (still alerts on real
+problems), and the Vapi number itself (an inbound caller now hears "can't take your call" — point the number elsewhere in
+Vapi/Twilio if the client still receives calls on it). Tests run with no client retired (`vitest.setup.ts`), so the real
+config's date never breaks the suite.
+
 ## How the pipeline runs
 
 1. A GHL workflow (built by a human in the GHL UI — triggers can't be created over the

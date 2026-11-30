@@ -14,6 +14,7 @@ vi.mock("./text-signals", () => ({ classifyInboundText: vi.fn(), lastInboundText
 vi.mock("./sms", () => ({ hasActiveSmsConversation: vi.fn() }));
 vi.mock("../../shared/ghl", () => ({ getGhlConfig: vi.fn(), getLocationTimezone: vi.fn(), addContactTags: vi.fn() }));
 
+import { isIrisRetired } from "./retirement";
 import { queueColdLeadSweep, holdForTextReply, runDialPendingCalls, SWEEP_SOURCE } from "./dial-pending";
 
 afterEach(() => vi.clearAllMocks());
@@ -106,5 +107,27 @@ describe("runDialPendingCalls — no-call days", () => {
     expect(sql).toMatch(/UPDATE iris_pending_calls SET call_after/);
     expect(sql).not.toMatch(/attempts_made/);
     expect(params).toEqual([5, new Date("2026-10-13T12:30:00.000Z")]);
+  });
+});
+
+describe("runDialPendingCalls — Iris retired from the client (Mark, 2026-12-01)", () => {
+  afterEach(() => vi.mocked(isIrisRetired).mockReturnValue(false));
+
+  it("closes a due call instead of dialling it, and touches nothing else", async () => {
+    vi.mocked(isIrisRetired).mockReturnValue(true);
+    idx.loadIrisConfig.mockReturnValue({ timezone: "America/St_Johns" });
+    idx.loadClientBranding.mockReturnValue({ brandName: "3% Realty", city: "St. John's" });
+    db.query.mockResolvedValueOnce([
+      { id: 9, client_id: "3-percent-east-coast", contact_id: "c9", lead: {}, attempts_made: 0, created_at: new Date(), is_explicit_callback: false, source: null, sms_scheduled: false },
+    ] as never);
+
+    await runDialPendingCalls();
+
+    expect(isIrisRetired).toHaveBeenCalledWith("3-percent-east-coast");
+    expect(calling.placeCall).not.toHaveBeenCalled();
+    expect(scout.refreshLead).not.toHaveBeenCalled();
+    const [sql, params] = db.query.mock.calls[1] as unknown as [string, unknown[]];
+    expect(sql).toMatch(/UPDATE iris_pending_calls SET status/);
+    expect(params).toEqual([9, "skipped", "Iris retired from this account — no further calls"]);
   });
 });

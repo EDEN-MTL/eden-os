@@ -32,6 +32,7 @@ import { checkHumanTouch, DEFAULT_HUMAN_HANDS_OFF_DAYS, describeHumanTouch } fro
 import { recentSweepText, type RecentSweepText } from "../agents/iris/sweep-text";
 import { clampToLegalCallingWindow, formatLocal } from "../agents/iris/cadence";
 import { handleInboundCall } from "../agents/iris/inbound";
+import { isIrisRetired } from "../agents/iris/retirement";
 import { classifyMissedCallback } from "../agents/iris/call-signals";
 import { reviewCall, shouldAlertTeam, formatCallAlert } from "../agents/iris/call-review";
 import { linkLineFor } from "../agents/iris/links";
@@ -1147,6 +1148,8 @@ export type TextOutcome = "delivered" | "sent" | "failed" | "skipped";
  * posts a warning to the call-log channel when it failed.
  */
 export async function sendIrisText(clientId: string, contactId: string, leadName: string | null | undefined, text: string): Promise<TextOutcome> {
+  // Retired from this client (iris.retiredOn): no text of Iris's goes out, whatever call triggered it.
+  if (isIrisRetired(clientId)) return "skipped";
   const ghlConfig = await getGhlConfig(clientId);
   if (!ghlConfig) return "failed";
   const irisConfig = loadIrisConfig(clientId);

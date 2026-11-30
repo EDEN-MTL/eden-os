@@ -382,6 +382,7 @@ export function startScheduler(): void {
   // (agents/iris/index.ts's CALL_DELAY_MINUTES), so it needs to actually
   // catch rows close to when they become due, not up to an hour late.
   // The heartbeat is written AFTER each run, so the watchdog can tell "the job stopped" from "nothing was due".
+  // A client Iris is retired from (iris.retiredOn, agents/iris/retirement.ts) has its due rows closed here, never dialled.
   cron.schedule("* * * * *", async () => { await runDialPendingCalls(); await recordHeartbeat("dial-pending"); }, { timezone: TIMEZONE, noOverlap: true });
   // Every 5 minutes: looks for trouble (stalled scheduler, overdue calls, calls that never reported) and DMs once.
   cron.schedule("*/5 * * * *", () => runWatchdog(), { timezone: TIMEZONE });

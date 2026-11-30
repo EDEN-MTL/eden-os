@@ -24,6 +24,7 @@ import { query } from "../../shared/db";
 import { isCallingEnabled } from "./calling-settings";
 import { CallIntent } from "./qualification";
 import { AGENT_UNAVAILABLE_LINE, buildCallOpeningLine, CallOrigin, expandBudgetShorthand, IDLE_NUDGE_VARIATIONS, SILENT_MARKER } from "./scripts";
+import { isIrisRetired } from "./retirement";
 
 export class CallingDisabledError extends Error {}
 
@@ -1019,6 +1020,11 @@ export const SPEECH_REPLACEMENTS = [
  * comment above.
  */
 export async function placeCall(params: PlaceCallParams): Promise<VapiCallResult> {
+  // Retired from this client (iris.retiredOn): the same refusal as the kill switch, whoever asked — the queue, a Slack
+  // command or a script. Checked first so nothing below it, a Vapi key included, is touched.
+  if (isIrisRetired(params.clientId)) {
+    throw new CallingDisabledError(`Iris has been retired from client "${params.clientId}" (iris.retiredOn in its config) — no calls are placed.`);
+  }
   const enabled = await isCallingEnabled(params.clientId);
   if (!enabled) {
     throw new CallingDisabledError(

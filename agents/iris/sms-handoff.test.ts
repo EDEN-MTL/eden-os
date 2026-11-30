@@ -41,6 +41,7 @@ import { sendMessage } from "../../shared/slack";
 import { appendHistory, loadHistory } from "../../shared/conversation-memory";
 import { classifyInboundText } from "./text-signals";
 const NO_WAIT = { wait: async () => {} };
+import { isIrisRetired } from "./retirement";
 import { irisHandleInboundSms, hasActiveSmsConversation, humanReplyDelayMs } from "./sms";
 
 function toolUseBlock(id: string, name: string, input: any) {
@@ -181,6 +182,18 @@ describe("text-qualification ending — call handoff", () => {
       .mockResolvedValueOnce(endTurn("What time works best?"));
     await irisHandleInboundSms("contact-1", "after lunch-ish", NO_WAIT);
     expect(db.query.mock.calls.find((c) => String(c[0]).includes("sms_scheduled = true"))).toBeUndefined();
+  });
+});
+
+describe("a client Iris is retired from (Mark, 2026-12-01)", () => {
+  it("is not answered by text: Iris returns false and sends nothing, the call-and-text queue untouched", async () => {
+    vi.mocked(isIrisRetired).mockReturnValueOnce(true);
+    db.query.mockResolvedValueOnce(row());
+    expect(await irisHandleInboundSms("contact-1", "hi, can you call me?", NO_WAIT)).toBe(false);
+    expect(isIrisRetired).toHaveBeenCalledWith("eden-sub-account-one");
+    expect(chatWithTools).not.toHaveBeenCalled();
+    expect(ghl.sendSMS).not.toHaveBeenCalled();
+    expect(db.query).toHaveBeenCalledTimes(1);
   });
 });
 
