@@ -41,6 +41,7 @@ import { adsManagerUrl, slackLink } from "../../agents/forge/ads/links";
 import { ageFooter, createdChain } from "../../agents/forge/ads/age";
 import { listEmberClientIds, loadEmberConfig } from "../../agents/ember/config";
 import { isClientRetired } from "../retirement";
+import { runFinalForgeLensReports } from "./final-report";
 import { runEmberScanForClient } from "../../agents/ember/scan";
 import { sendPendingForClient } from "../../agents/ember/send";
 import { pollRepliesForClient } from "../../agents/ember/replies";
@@ -390,6 +391,9 @@ export function startScheduler(): void {
   cron.schedule("*/5 * * * *", () => runWatchdog(), { timezone: TIMEZONE });
   // 8:15 AM St. John's time: Iris's morning summary in #backend-ops, before the 10:00 AM calls.
   cron.schedule("15 8 * * *", () => runDailySummary(), { timezone: "America/St_Johns" });
+  // 8:45 AM St. John's time, only on a retired client's last day: Forge's and Lens's final reports, as direct messages
+  // (shared/scheduler/final-report.ts). Does nothing on every other day.
+  cron.schedule("45 8 * * *", () => runFinalForgeLensReports().catch((e) => console.error("[SCHEDULER] Final Forge/Lens reports failed:", e instanceof Error ? e.message : e)), { timezone: "America/St_Johns" });
   // 7:30 AM St. John's time, ahead of the summary that quotes it: Iris and Ember read every lead's conversation and notes
   // and list who is worth checking in on. About two minutes; read-only. See agents/iris/lead-review.ts.
   cron.schedule("30 7 * * *", () => runNightlyLeadReview(), { timezone: "America/St_Johns" });

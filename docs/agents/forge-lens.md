@@ -85,3 +85,14 @@ cards, charts, campaign table and attribution can't disagree. Rules that cost de
   `listOpportunitiesInStage` (GHL's own cursor), the same fix Ember's scan already had. If a Lens number disagrees with
   the GHL pipeline view, first check `SELECT count(*) FROM ad_leads WHERE pipeline_stage IS NULL`: it should be near zero.
 
+
+## Final report when a client is retired (2026-12-01)
+
+A client with `retiredOn` (see "Retiring a client" in `iris.md`) is dropped from every Forge and Lens job from that day, so
+the normal reports stop. Mark asked for one last report from each, **as a direct message to him and not in the ops
+channel**: `shared/scheduler/final-report.ts`, run daily at 8:45 AM St. John's and a no-op except on the retirement day.
+Recipient is `finalReport.dmUserId` in the client file; with none set nothing is sent (it never falls back to a channel).
+Lens: spend, leads, cost per lead, closed, revenue, ROAS and the lead funnel over the whole time. Forge: spend, leads and
+cost per lead by campaign type, and which campaigns are still delivering on Meta. Forge only ever flagged, it never paused
+anything, so those keep spending until someone pauses them in Meta Ads Manager. Iris's last report is separate and posts
+to her usual summary channel (`iris.dailySummary.channel`).
