@@ -39,6 +39,7 @@ import { readAppointments } from "./no-show-state";
 import { holdForTextReply } from "./dial-pending";
 import { extractFirstName } from "./scripts";
 import { sendIrisText } from "../../webhooks/vapi-webhook";
+import { isIrisRetired } from "./retirement";
 
 export interface AsapWatchConfig {
   enabled: boolean;
@@ -468,6 +469,7 @@ export async function runAsapWatchAll(): Promise<void> {
   for (const f of files.filter((x) => x.endsWith(".json"))) {
     const clientId = f.replace(/\.json$/, "");
     if (!loadIrisConfig(clientId)?.asapWatch?.enabled) continue;
+    if (isIrisRetired(clientId)) continue;
     try {
       const result = await runAsapWatch(clientId);
       const post = formatAsapWatchPost(result);

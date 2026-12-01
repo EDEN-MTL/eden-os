@@ -5,6 +5,7 @@
  */
 import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
+import { isClientRetired } from "../../shared/retirement";
 import type { OutcomeStageMap } from "../forge/ads/attribution";
 
 export interface EmberEmailTemplate {
@@ -269,7 +270,8 @@ export function listEmberClientIds(): string[] {
     return readdirSync(join(process.cwd(), "config", "clients"))
       .filter((f) => f.endsWith(".json"))
       .map((f) => f.replace(/\.json$/, ""))
-      .filter((id) => loadEmberConfig(id) !== null);
+      .filter((id) => loadEmberConfig(id) !== null)
+      .filter((id) => !isClientRetired(id)); // a retired client (retiredOn) is never worked again
   } catch {
     return [];
   }

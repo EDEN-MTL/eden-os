@@ -25,6 +25,7 @@ import { buildCallbackQualifyText } from "./qualify-text";
 import { hasActiveSmsConversation } from "./sms";
 import { openRowForReplies } from "./asap-watch";
 import { sendIrisText } from "../../webhooks/vapi-webhook";
+import { isIrisRetired } from "./retirement";
 
 export interface CallbackWatchConfig {
   enabled: boolean;
@@ -235,6 +236,7 @@ export async function runCallbackWatchAll(): Promise<void> {
     const clientId = f.replace(/\.json$/, "");
     const config = loadIrisConfig(clientId);
     if (!config?.callbackWatch?.enabled) continue;
+    if (isIrisRetired(clientId)) continue;
     try {
       const result = await runCallbackWatch(clientId);
       const post = formatCallbackPost(result, config.timezone || "America/St_Johns");

@@ -25,6 +25,7 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 import { query } from "../../../shared/db";
+import { isClientRetired } from "../../../shared/retirement";
 import { RuleMetric, RuleOperator, RuleScope } from "./types";
 
 interface DefaultRuleSpec {
@@ -42,7 +43,7 @@ interface DefaultRuleSpec {
 
 async function listMetaClientIds(): Promise<string[]> {
   const rows = await query<{ client_id: string }>(`SELECT DISTINCT client_id FROM meta_credentials`);
-  return rows.map((r) => r.client_id);
+  return rows.map((r) => r.client_id).filter((id) => !isClientRetired(id));
 }
 
 function loadClientJson(clientId: string): any | null {

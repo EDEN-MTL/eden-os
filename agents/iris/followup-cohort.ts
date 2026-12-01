@@ -34,6 +34,7 @@ import { CALL_LOG_CHANNEL } from "./channels";
 import { linkLineFor } from "./links";
 import { clampToLegalCallingWindow, formatLocal } from "./cadence";
 import { readAppointments } from "./no-show-state";
+import { isIrisRetired } from "./retirement";
 
 export type CohortAction =
   | { action: "not_interested"; reason: string }
@@ -133,6 +134,7 @@ export async function runFollowUpCohortCheck(now: Date = new Date()): Promise<vo
   const byClient = new Map<string, CohortRow[]>();
   for (const r of rows) byClient.set(r.client_id, [...(byClient.get(r.client_id) ?? []), r]);
   for (const [clientId, members] of byClient) {
+    if (isIrisRetired(clientId, now)) continue;
     try {
       await checkClient(clientId, members, now);
     } catch (error) {

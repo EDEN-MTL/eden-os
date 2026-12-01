@@ -17,6 +17,7 @@ vi.mock("../../agents/iris/dial-pending", () => ({ runDialPendingCalls: vi.fn() 
 vi.mock("../slack", () => ({ sendMessage: vi.fn() }));
 
 import { runLeadSync } from "./index";
+import { isClientRetired } from "../retirement";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -35,6 +36,17 @@ describe("runLeadSync", () => {
     expect(syncGhlMock).toHaveBeenCalledTimes(2);
     expect(syncGhlMock).toHaveBeenCalledWith("loc-3-percent-east-coast", "3-percent-east-coast", undefined, "key-3-percent-east-coast");
     expect(syncGhlMock).toHaveBeenCalledWith("loc-eden", "eden", "Leads", "key-eden");
+  });
+
+  it("skips a client retired from EDEN OS (Mark and Jacob, 2026-12-01) and still syncs the others", async () => {
+    syncGhlMock.mockResolvedValue(10);
+    vi.mocked(isClientRetired).mockImplementation((id: string) => id === "3-percent-east-coast");
+
+    await runLeadSync();
+
+    expect(syncGhlMock).toHaveBeenCalledTimes(1);
+    expect(syncGhlMock).toHaveBeenCalledWith("loc-eden", "eden", "Leads", "key-eden");
+    vi.mocked(isClientRetired).mockReturnValue(false);
   });
 
   it("keeps going when one client's sync fails", async () => {

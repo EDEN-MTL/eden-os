@@ -59,6 +59,7 @@ import { appendNoteToContact } from "./notes";
 import { moveToNotInterested } from "./opt-out";
 import { readAppointments } from "./no-show-state";
 import { extractFirstName } from "./scripts";
+import { isIrisRetired } from "./retirement";
 
 export const STUCK_SOURCE = "stuck";
 const HOUR = 3_600_000;
@@ -729,6 +730,7 @@ export async function runStuckLeadCheckAll(): Promise<void> {
   for (const f of files.filter((x) => x.endsWith(".json"))) {
     const clientId = f.replace(/\.json$/, "");
     if (!loadIrisConfig(clientId)?.stuckLeads?.enabled) continue;
+    if (isIrisRetired(clientId)) continue;
     try {
       const result = await runStuckLeadCheck(clientId);
       console.log(`[STUCK] ${clientId}: ${result.skipped ?? `${result.scanned} scanned, ${result.entries.filter((e) => (e.did && !e.deferred) || e.advanced).length} fixed`}.`);

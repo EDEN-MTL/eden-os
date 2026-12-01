@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { bookingConfirmationLines, rescheduleConfirmationLines, buildCallPayload, PlaceCallParams } from "./calling";
+import { describe, expect, it, vi } from "vitest";
+import { isIrisRetired } from "./retirement";
+import { CallingDisabledError, placeCall, bookingConfirmationLines, rescheduleConfirmationLines, buildCallPayload, PlaceCallParams } from "./calling";
 import { IDLE_NUDGE_VARIATIONS, SILENT_MARKER } from "./scripts";
 import { SPEECH_REPLACEMENTS } from "./calling";
 
@@ -896,5 +897,13 @@ describe("bookingConfirmationLines / rescheduleConfirmationLines", () => {
   it("includes the 'reply to the text' pro-tip on every variant", () => {
     for (const line of bookingConfirmationLines()) expect(line).toMatch(/feel free to reply to the text/i);
     for (const line of rescheduleConfirmationLines()) expect(line).toMatch(/feel free to reply to the text/i);
+  });
+});
+
+describe("placeCall — Iris retired from the client (Mark, 2026-12-01)", () => {
+  it("refuses before touching the database, Vapi or its key, whoever asked", async () => {
+    vi.mocked(isIrisRetired).mockReturnValueOnce(true);
+    await expect(placeCall({ clientId: "3-percent-east-coast" } as PlaceCallParams)).rejects.toThrow(CallingDisabledError);
+    expect(isIrisRetired).toHaveBeenCalledWith("3-percent-east-coast");
   });
 });

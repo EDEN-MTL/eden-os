@@ -1,6 +1,8 @@
 {
   "clientId": "3-percent-east-coast",
   "clientName": "3 Percent East Coast",
+  "retiredOn": "2026-12-02",
+  "retiredOnNote": "Mark and Jacob, 2026-12-01: 3 Percent East Coast is retired from EDEN OS from the start of this day (client-local). No agent works the account: Iris places no calls or texts and queues nothing (her last report is the morning summary on this day), Ember sends nothing, Forge and Lens stop syncing and reporting, Scout takes no new leads. Nothing is deleted. Remove this line to bring the client back. See shared/retirement.ts.",
   "industry": "real-estate",
   "market": {
     "city": "St. John's",

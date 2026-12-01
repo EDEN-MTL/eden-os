@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { loadEmberConfig, renderTemplate, validateForSending } from "./config";
+import { describe, expect, it, vi } from "vitest";
+import { listEmberClientIds, loadEmberConfig, renderTemplate, validateForSending } from "./config";
+import { isClientRetired } from "../../shared/retirement";
 import { config } from "./test-fixtures";
 
 describe("validateForSending", () => {
@@ -90,3 +91,12 @@ describe("optOutLine (Mark/Jacob, 2026-11-11)", () => {
   });
 });
 
+
+describe("listEmberClientIds — a client retired from EDEN OS (Mark and Jacob, 2026-12-01)", () => {
+  it("lists a client with an ember block, and drops it once the client is retired", () => {
+    expect(listEmberClientIds()).toContain("3-percent-east-coast");
+    vi.mocked(isClientRetired).mockImplementation((id: string) => id === "3-percent-east-coast");
+    expect(listEmberClientIds()).not.toContain("3-percent-east-coast");
+    vi.mocked(isClientRetired).mockReturnValue(false);
+  });
+});

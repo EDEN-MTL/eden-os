@@ -17,6 +17,7 @@ import { sendMessage } from "../../shared/slack";
 import { loadIrisConfig } from "./index";
 import { callAnswered } from "./followup-cohort";
 import { reviewCall } from "./call-review";
+import { isIrisRetired } from "./retirement";
 
 export interface PatternDigestConfig {
   enabled: boolean;
@@ -332,6 +333,7 @@ export async function runPatternDigestAll(): Promise<void> {
   for (const f of files.filter((x) => x.endsWith(".json"))) {
     const clientId = f.replace(/\.json$/, "");
     if (!loadIrisConfig(clientId)?.patternDigest?.enabled) continue;
+    if (isIrisRetired(clientId)) continue;
     try {
       const r = await runPatternDigest(clientId, { send: true });
       console.log(`[PATTERNS] ${clientId}: ${r.patterns.length} pattern(s) sent.`);

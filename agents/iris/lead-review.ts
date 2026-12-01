@@ -31,6 +31,7 @@ import { loadIrisConfig } from "./index";
 import { callAnswered } from "./followup-cohort";
 import { readAppointments } from "./no-show-state";
 import { isNoOrParkedStage, isSoftDecline, notesSayDeclined, plainDeclineQuote } from "./decline";
+import { mayStillReport } from "./retirement";
 
 export type Actor = "lead" | "automation" | "app" | "human" | "iris_call";
 
@@ -498,6 +499,7 @@ export async function runNightlyLeadReview(): Promise<void> {
   for (const f of files.filter((x) => x.endsWith(".json"))) {
     const clientId = f.replace(/\.json$/, "");
     if (!loadIrisConfig(clientId)?.leadReview) continue;
+    if (!mayStillReport(clientId)) continue; // the last report is the one on the retirement day
     try {
       const result = await reviewClient(clientId);
       await saveReview(clientId, result);

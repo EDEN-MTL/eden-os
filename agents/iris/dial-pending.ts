@@ -40,6 +40,7 @@ import { NO_SHOW_SOURCE, noShowStillApplies } from "./no-show-state";
 import { recordNotNow, recordOptOut } from "./opt-out";
 import { isTransferResumeRow, transferResumeExpired, whenPhrase, TransferResumeState } from "./transfer-resume";
 import { getGhlConfig, getLocationTimezone, addContactTags, getContact } from "../../shared/ghl";
+import { isIrisRetired } from "./retirement";
 
 /**
  * Mark's confirmed design, 2026-09-23 (two-way SMS qualification): while a
@@ -365,6 +366,13 @@ async function resolveOne(row: PendingCallRow, leaseToken: string): Promise<void
   // any call is still ringing or in progress, so the next scheduler run (every
   // minute) tries again — and picks them up in their original order.
   if (row.source === SWEEP_SOURCE && (await anotherCallInFlight(row.client_id))) return;
+
+  // Retired from this client (iris.retiredOn): close the row rather than leave it due, so the watchdog does not report a
+  // queue that is never going to move. Nothing is dialled, texted or moved in GHL.
+  if (isIrisRetired(row.client_id)) {
+    await finish(row.id, "skipped", "Iris retired from this account — no further calls");
+    return;
+  }
 
   const config = loadIrisConfig(row.client_id);
   const branding = loadClientBranding(row.client_id);

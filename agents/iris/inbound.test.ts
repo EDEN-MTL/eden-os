@@ -17,6 +17,8 @@ vi.mock("../../shared/vapi", () => vapi);
 const callingSettings = vi.hoisted(() => ({ isCallingEnabled: vi.fn(async () => true) }));
 vi.mock("./calling-settings", () => callingSettings);
 
+import { isIrisRetired } from "./retirement";
+
 const irisIndex = vi.hoisted(() => ({ loadClientBranding: vi.fn(), loadIrisConfig: vi.fn() }));
 vi.mock("./index", () => irisIndex);
 
@@ -98,6 +100,15 @@ describe("handleInboundCall", () => {
     const result = await handleInboundCall(baseMessage());
     expect(result.error).toContain("3 Percent East Coast");
     expect(result.assistant).toBeUndefined();
+    expect(ghl.searchContacts).not.toHaveBeenCalled();
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  it("does not answer when Iris is retired from the client (Mark, 2026-12-01), and looks nothing up", async () => {
+    vi.mocked(isIrisRetired).mockReturnValueOnce(true);
+    const result = await handleInboundCall(baseMessage());
+    expect(result.assistant).toBeUndefined();
+    expect(result.error).toContain("3 Percent East Coast");
     expect(ghl.searchContacts).not.toHaveBeenCalled();
     expect(db.query).not.toHaveBeenCalled();
   });

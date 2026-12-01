@@ -18,6 +18,23 @@ on the next Render deploy. Validate on `eden-sub-account-one` first.
 Kill switch: `npx tsx scripts/disable-iris-calling.ts <clientId>` (enable script mirrors it).
 It only gates the dial — it has no effect on whether leads get queued.
 
+**Retiring a client** (Mark and Jacob, 2026-12-01, `3-percent-east-coast`): one date, `retiredOn` ("YYYY-MM-DD",
+client-local, top level of the client file; `iris.retiredOn` is still read), implemented in `shared/retirement.ts`
+(`agents/iris/retirement.ts` re-exports it as `isIrisRetired`). From the start of that day **no agent works the client**.
+Iris: no calls (`placeCall` and inbound `handleInboundCall` refuse), no texts (inbound SMS and post-call texts), no new
+leads queued, due queue rows closed as `skipped`, none of her watchers (ASAP, callback, no-show, stuck-lead, daily
+follow-up, cohort, pattern digest). Ember: not listed (`listEmberClientIds`) and its webhook handlers decline. Forge, Lens
+and Scout: dropped from the Meta client list (sync, lead sync, reports, health, rules, rule seeding), the appointment
+sync, and the GHL webhook (no new lead, no transfer or appointment post). Iris's last report is the morning summary (and
+the nightly lead review before it) on that day: no "Today" section, an "Overall results" block since her first call (leads
+worked, calls, reached, live transfers, appointments, texts; `gatherLifetime` in `daily-summary.ts`), and a "this is my
+last report" sign-off; from the next day neither runs. Texts are a floor: only conversation replies and callback texts are
+logged, not the one-off follow-up after a missed call. Nothing is deleted: GHL notes, tags and stages, and our tables,
+stay. Remove the line to bring the client back. Not covered: the Slack personas (they answer questions; Iris can no longer
+place a call), the watchdog, the Vapi number (an inbound caller hears "can't take your call"), the client's ads (still
+running on Meta until someone pauses them there; no agent adjusts them any more), and database rows (never deleted by
+this). Tests run with no client retired (`vitest.setup.ts`), so the real config's date never breaks the suite.
+
 ## How the pipeline runs
 
 1. A GHL workflow (built by a human in the GHL UI — triggers can't be created over the

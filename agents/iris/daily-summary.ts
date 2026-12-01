@@ -13,6 +13,7 @@ import { localDayBounds } from "./teammate-calls";
 import { reviewCall } from "./call-review";
 import { callAnswered } from "./followup-cohort";
 import { latestReview } from "./lead-review";
+import { mayStillReport, isFinalReportDay } from "./retirement";
 
 export interface SummaryCall {
   name: string;
@@ -40,6 +41,32 @@ export interface SummaryData {
    * agent are set apart) and how many more are already with an agent; null when there is no fresh review.
    */
   review: { total: number; top: { name: string; stageName: string; headline: string }[]; withAgent?: number } | null;
+  /**
+   * Set only on Iris's last report for a client (iris.retiredOn): leaves out "Today" (nothing will happen today), adds
+   * the overall results since she started, and signs off.
+   */
+  final?: { lifetime: LifetimeTotals | null };
+}
+
+/** Everything Iris did for a client since her first call, for the last report. */
+export interface LifetimeTotals {
+  since: Date | null;
+  leadsWorked: number;
+  callsPlaced: number;
+  callsToLeads: number;
+  reachedAPerson: number;
+  leadsReached: number;
+  noAnswerOrVoicemail: number;
+  /** Calls Vapi recorded as forwarded to a person (assistant-forwarded-call). */
+  callsForwarded: number;
+  /** Live transfers posted to the live-transfers channel; some did not start from one of Iris's own calls. */
+  transfersPosted: number;
+  appointments: number;
+  appointmentLeads: number;
+  /** Texts Iris sent that were logged: replies in text conversations, plus callback texts. */
+  textsLogged: number;
+  textRepliesToLeads: number;
+  callbackTexts: number;
 }
 
 /** Leads nobody has first, all of them up to a screenful; the ones a person already works are only counted. */
@@ -47,6 +74,21 @@ const SUMMARY_REVIEW_MAX = 8;
 export function reviewForSummary(findings: { name: string; stageName: string; headline: string; withAgent?: boolean }[]): NonNullable<SummaryData["review"]> {
   const open = findings.filter((f) => !f.withAgent);
   return { total: open.length, top: open.slice(0, SUMMARY_REVIEW_MAX).map((f) => ({ name: f.name, stageName: f.stageName, headline: f.headline })), withAgent: findings.length - open.length };
+}
+
+/** The "overall results" block of the last report, pure. */
+export function formatLifetime(t: LifetimeTotals, timeZone = "America/St_Johns"): string[] {
+  const since = t.since ? new Intl.DateTimeFormat("en-US", { timeZone, month: "long", day: "numeric", year: "numeric" }).format(t.since) : null;
+  const other = t.callsPlaced - t.reachedAPerson - t.noAnswerOrVoicemail;
+  return [
+    `📊 *Overall results*${since ? ` — since my first call on ${since}` : ""}`,
+    `• Leads I worked: ${t.leadsWorked}`,
+    `• Calls: ${t.callsPlaced} placed to ${t.callsToLeads} leads · ${t.reachedAPerson} reached a person (${t.leadsReached} different leads) · ${t.noAnswerOrVoicemail} no answer or voicemail` +
+      (other > 0 ? ` · ${other} other (answered with no conversation, or ended early)` : ""),
+    `• Live transfers: ${t.callsForwarded} calls I handed to a person on the phone · ${t.transfersPosted} posted to the live-transfers channel (that count also includes transfers that did not start from one of my calls)`,
+    `• Appointments booked: ${t.appointments}${t.appointmentLeads !== t.appointments ? ` (${t.appointmentLeads} different leads)` : ""}`,
+    `• Texts: at least ${t.textsLogged} sent (${t.textRepliesToLeads} replies in conversations with leads, ${t.callbackTexts} callback texts). Not included: the one-off follow-up texts after a missed call, which were never logged, so the real number is higher.`,
+  ];
 }
 
 const names = (list: string[], max = 6): string => (list.length <= max ? list.join(", ") : `${list.slice(0, max).join(", ")} and ${list.length - max} more`);
@@ -70,11 +112,15 @@ export function formatDailySummary(d: SummaryData): string {
   if (d.handedToAPerson.length > 0) lines.push(`• *Needs a person:* ${names(d.handedToAPerson)}`);
   if (d.skippedForTeammate > 0) lines.push(`• Left alone because a teammate is already talking to them: ${d.skippedForTeammate}`);
 
-  lines.push("", "*Today*");
-  if (d.todayCalls.length === 0) lines.push("• No calls lined up yet.");
-  else lines.push(`• Calls lined up: ${d.todayCalls.length} — ${names(d.todayCalls.map((c) => `${c.name} ${c.at}`), 8)}`);
-  if (d.waitingOnText > 0) lines.push(`• Waiting on a text reply: ${d.waitingOnText}`);
-  if (d.cohortActive > 0) lines.push(`• In this week's follow-up group: ${d.cohortActive}`);
+  if (d.final) {
+    if (d.final.lifetime) lines.push("", ...formatLifetime(d.final.lifetime));
+  } else {
+    lines.push("", "*Today*");
+    if (d.todayCalls.length === 0) lines.push("• No calls lined up yet.");
+    else lines.push(`• Calls lined up: ${d.todayCalls.length} — ${names(d.todayCalls.map((c) => `${c.name} ${c.at}`), 8)}`);
+    if (d.waitingOnText > 0) lines.push(`• Waiting on a text reply: ${d.waitingOnText}`);
+    if (d.cohortActive > 0) lines.push(`• In this week's follow-up group: ${d.cohortActive}`);
+  }
 
   if (d.review && d.review.total > 0) {
     lines.push("", `*Worth checking in on* (${d.review.total} from last night's review)`);
@@ -91,6 +137,9 @@ export function formatDailySummary(d: SummaryData): string {
     if (d.watchdogAlerts > 0) lines.push(`• The watchdog raised ${d.watchdogAlerts} alert${d.watchdogAlerts === 1 ? "" : "s"} in the last 24 hours`);
   } else {
     lines.push("", "✅ Nothing flagged: every call passed its automatic review and the watchdog is quiet.");
+  }
+  if (d.final) {
+    lines.push("", "🏁 *This is my last report.* From today I've stopped working this account: no calls, no texts, no follow-ups. Nothing has been deleted — every lead's notes and history are still in GHL.");
   }
   return lines.join("\n");
 }
@@ -167,6 +216,43 @@ export async function gatherSummary(clientId: string, now: Date, timeZone: strin
   };
 }
 
+/** Counts for the last report. Read-only, our own tables. */
+export async function gatherLifetime(clientId: string): Promise<LifetimeTotals> {
+  const calls = await query<{ contact_id: string; ended_reason: string | null; transcript: string | null; created_at: Date }>(
+    `SELECT contact_id, ended_reason, transcript, created_at FROM iris_call_log
+     WHERE client_id = $1 AND status = 'ended' AND contact_id IS NOT NULL ORDER BY created_at`,
+    [clientId]
+  );
+  const answered = calls.filter((c) => callAnswered({ ended_reason: c.ended_reason, transcript: c.transcript }));
+  const quiet = calls.filter((c) => /did-not-answer|voicemail/i.test(c.ended_reason ?? ""));
+  // Leads queued before her first call (by up to a day: a lead is queued the day before an overnight lead's first call) are
+  // set-up tests from before she went live.
+  const queuedFrom = calls[0]?.created_at ? new Date(new Date(calls[0].created_at).getTime() - 24 * 3_600_000) : new Date(0);
+  const worked = await query<{ n: number }>(`SELECT count(DISTINCT contact_id)::int AS n FROM iris_pending_calls WHERE client_id = $1 AND created_at >= $2`, [clientId, queuedFrom]);
+  const posted = await query<{ n: number }>(`SELECT count(*)::int AS n FROM live_transfer_posts WHERE client_id = $1`, [clientId]);
+  const appts = await query<{ n: number; leads: number }>(`SELECT count(*)::int AS n, count(DISTINCT contact_id)::int AS leads FROM appointment_posts WHERE client_id = $1`, [clientId]);
+  const replies = await query<{ n: number }>(`SELECT count(*)::int AS n FROM agent_conversations WHERE agent_id = 'iris' AND role = 'assistant' AND history_key LIKE $1`, [`sms:${clientId}:%`]);
+  const callbackTexts = await query<{ n: number }>(`SELECT count(*)::int AS n FROM callback_texts WHERE client_id = $1 AND outcome IN ('delivered', 'sent')`, [clientId]).catch(() => [{ n: 0 }]);
+  const asapTexts = await query<{ n: number }>(`SELECT count(*)::int AS n FROM asap_watch_texts WHERE client_id = $1 AND outcome IN ('delivered', 'sent')`, [clientId]).catch(() => [{ n: 0 }]);
+  const textReplies = (replies[0]?.n ?? 0) + (asapTexts[0]?.n ?? 0);
+  return {
+    since: calls[0]?.created_at ? new Date(calls[0].created_at) : null,
+    leadsWorked: worked[0]?.n ?? 0,
+    callsPlaced: calls.length,
+    callsToLeads: new Set(calls.map((c) => c.contact_id)).size,
+    reachedAPerson: answered.length,
+    leadsReached: new Set(answered.map((c) => c.contact_id)).size,
+    noAnswerOrVoicemail: quiet.length,
+    callsForwarded: calls.filter((c) => c.ended_reason === "assistant-forwarded-call").length,
+    transfersPosted: posted[0]?.n ?? 0,
+    appointments: appts[0]?.n ?? 0,
+    appointmentLeads: appts[0]?.leads ?? 0,
+    textsLogged: textReplies + (callbackTexts[0]?.n ?? 0),
+    textRepliesToLeads: textReplies,
+    callbackTexts: callbackTexts[0]?.n ?? 0,
+  };
+}
+
 function clientIdsWithSummary(): string[] {
   try {
     return readdirSync(join(process.cwd(), "config", "clients"))
@@ -182,6 +268,7 @@ function clientIdsWithSummary(): string[] {
 export async function runDailySummary(now: Date = new Date()): Promise<void> {
   for (const clientId of clientIdsWithSummary()) {
     try {
+      if (!mayStillReport(clientId, now)) continue; // the report on the retirement day is her last
       const config = loadIrisConfig(clientId)!;
       const timeZone = config.timezone || "America/St_Johns";
       const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
@@ -194,6 +281,14 @@ export async function runDailySummary(now: Date = new Date()): Promise<void> {
       const hooks = await import("../../webhooks/vapi-webhook");
       const isMachine = (raw: any) => hooks.hitCallScreener(raw) || hooks.hitVoicemailGreeting(raw);
       const data = await gatherSummary(clientId, now, timeZone, isMachine);
+      // The last report (iris.retiredOn) adds the overall results since she started; a failure there must not lose the report.
+      if (isFinalReportDay(clientId, now)) {
+        const lifetime = await gatherLifetime(clientId).catch((e) => {
+          console.error(`[SUMMARY] ${clientId}: overall results failed:`, e instanceof Error ? e.message : e);
+          return null;
+        });
+        data.final = { lifetime };
+      }
       await sendMessage("iris", { channel: config.dailySummary!.channel, text: formatDailySummary(data) });
     } catch (error) {
       console.error(`[SUMMARY] ${clientId}:`, error instanceof Error ? error.message : error);

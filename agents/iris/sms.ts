@@ -29,6 +29,7 @@ import { chatWithTools, ChatMessage, ToolDef } from "../../shared/claude";
 import { loadHistory, appendHistory } from "../../shared/conversation-memory";
 import { sendMessage } from "../../shared/slack";
 import { getGhlConfig, getLocationTimezone, getCustomFieldDefs, updateContact, addContactTags, sendSMS } from "../../shared/ghl";
+import { isIrisRetired } from "./retirement";
 
 const AGENT_ID = "iris";
 
@@ -547,6 +548,7 @@ async function handleInboundSms(contactId: string, text: string, options: Inboun
   if (row.status !== "pending") return handleStopOnClosedRow(row, contactId, text, wait);
 
   const clientId = row.client_id;
+  if (isIrisRetired(clientId)) return false;
   const config = loadIrisConfig(clientId);
   const branding = loadClientBranding(clientId);
   if (!config || !branding) return false;

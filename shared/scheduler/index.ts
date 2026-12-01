@@ -40,6 +40,7 @@ import { canApproveFromSlack, flagBlocks, runApprovalNudges } from "../../agents
 import { adsManagerUrl, slackLink } from "../../agents/forge/ads/links";
 import { ageFooter, createdChain } from "../../agents/forge/ads/age";
 import { listEmberClientIds, loadEmberConfig } from "../../agents/ember/config";
+import { isClientRetired } from "../retirement";
 import { runEmberScanForClient } from "../../agents/ember/scan";
 import { sendPendingForClient } from "../../agents/ember/send";
 import { pollRepliesForClient } from "../../agents/ember/replies";
@@ -48,7 +49,8 @@ const TIMEZONE = SCHEDULER_TIMEZONE;
 
 async function listMetaClientIds(): Promise<string[]> {
   const rows = await query<{ client_id: string }>(`SELECT DISTINCT client_id FROM meta_credentials`);
-  return rows.map((r) => r.client_id);
+  // A retired client (retiredOn) is no longer synced, reported on or have rules run for it.
+  return rows.map((r) => r.client_id).filter((id) => !isClientRetired(id));
 }
 
 function loadClientJson(clientId: string): any | null {
@@ -382,6 +384,7 @@ export function startScheduler(): void {
   // (agents/iris/index.ts's CALL_DELAY_MINUTES), so it needs to actually
   // catch rows close to when they become due, not up to an hour late.
   // The heartbeat is written AFTER each run, so the watchdog can tell "the job stopped" from "nothing was due".
+  // A client Iris is retired from (iris.retiredOn, agents/iris/retirement.ts) has its due rows closed here, never dialled.
   cron.schedule("* * * * *", async () => { await runDialPendingCalls(); await recordHeartbeat("dial-pending"); }, { timezone: TIMEZONE, noOverlap: true });
   // Every 5 minutes: looks for trouble (stalled scheduler, overdue calls, calls that never reported) and DMs once.
   cron.schedule("*/5 * * * *", () => runWatchdog(), { timezone: TIMEZONE });

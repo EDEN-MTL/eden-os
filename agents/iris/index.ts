@@ -11,6 +11,7 @@ import { NormalisedLead } from "../scout/intake";
 import { IrisConfig } from "./qualification";
 import { parseFirstCallConfig } from "./intro-text";
 import { query } from "../../shared/db";
+import { isIrisRetired } from "./retirement";
 import { isWithinLegalCallingWindow, nextFirstSlotTime, formatLocal, zonedHourToUtc } from "./cadence";
 import { getContact, getGhlConfig, getLocationTimezone, listContactsPaginated } from "../../shared/ghl";
 
@@ -901,6 +902,10 @@ eventBus.subscribe("lead.enriched", async (event) => {
     // cadence already uses (10am) instead, so an overnight lead's first
     // call feels like any other scheduled attempt. A lead who submits
     // during legal hours is unaffected — still called within minutes.
+    if (isIrisRetired(event.clientId)) {
+      console.log(`[IRS] Not queueing a dial for ${lead.name || lead.contactId}: Iris is retired from ${event.clientId}.`);
+      return;
+    }
     const timeZone = config.timezone || "America/St_Johns";
     const candidate = new Date(Date.now() + CALL_DELAY_MINUTES * 60 * 1000);
     const callAfter = isWithinLegalCallingWindow(candidate, timeZone) ? candidate : nextFirstSlotTime(config.outreachCadence, timeZone);

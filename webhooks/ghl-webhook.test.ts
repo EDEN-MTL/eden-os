@@ -25,6 +25,10 @@ const vapiWebhook = vi.hoisted(() => ({ postLiveTransferToSlack: vi.fn(async () 
 vi.mock("./vapi-webhook", () => vapiWebhook);
 
 import { createGHLRouter } from "./ghl-webhook";
+import { eventBus } from "../shared/events";
+import { isClientRetired } from "../shared/retirement";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 /**
  * This router has no existing test coverage at all, and its handlers are
@@ -115,5 +119,28 @@ describe("POST /contact — LiveTransfer", () => {
     await handler({ body: { customData: { type: "LiveTransfer", locationId: "t3ypFoQY6EC5IJfj2UYl" } } }, fakeRes());
 
     expect(vapiWebhook.postLiveTransferToSlack).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /contact — a client retired from EDEN OS (Mark and Jacob, 2026-12-01)", () => {
+  // The real 3 Percent location id, read from its config the same way the route resolves it.
+  const locationId = JSON.parse(readFileSync(join(process.cwd(), "config", "clients", "3-percent-east-coast.json"), "utf-8")).ghl.locationId;
+  const newLead = () => ({ body: { customData: { type: "ContactCreate", id: "c-1", locationId, first_name: "Pat", phone: "+17095550100" } } });
+  const captured = vi.fn();
+  beforeEach(() => {
+    eventBus.removeAllListeners("lead.captured");
+    eventBus.on("lead.captured", captured);
+  });
+
+  it("takes a new lead while the client is active", async () => {
+    await getRouteHandler("/contact", "post")(newLead(), fakeRes());
+    expect(captured).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes no new lead once the client is retired", async () => {
+    vi.mocked(isClientRetired).mockImplementation((id: string) => id === "3-percent-east-coast");
+    await getRouteHandler("/contact", "post")(newLead(), fakeRes());
+    expect(captured).not.toHaveBeenCalled();
+    vi.mocked(isClientRetired).mockReturnValue(false);
   });
 });
