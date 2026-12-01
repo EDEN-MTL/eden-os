@@ -139,7 +139,7 @@ export function formatDailySummary(d: SummaryData): string {
     lines.push("", "✅ Nothing flagged: every call passed its automatic review and the watchdog is quiet.");
   }
   if (d.final) {
-    lines.push("", "🏁 *This is my last report.* From today I've stopped working this account: no calls, no texts, no follow-ups. Nothing has been deleted — every lead's notes and history are still in GHL.");
+    lines.push("", "🏁 *This is my last report.* I've stopped working this account: no calls, no texts, no follow-ups. Nothing has been deleted — every lead's notes and history are still in GHL.");
   }
   return lines.join("\n");
 }

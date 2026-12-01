@@ -34,6 +34,7 @@ stay. Remove the line to bring the client back. Not covered: the Slack personas 
 place a call), the watchdog, the Vapi number (an inbound caller hears "can't take your call"), the client's ads (still
 running on Meta until someone pauses them there; no agent adjusts them any more), and database rows (never deleted by
 this). Tests run with no client retired (`vitest.setup.ts`), so the real config's date never breaks the suite.
+Optional `finalReportOn` (same shape) moves the last reports to a later day than the stop: Mark said "stop now" on the evening of 2026-12-01, so `retiredOn` is 2026-12-01 and the last reports (Iris's morning summary, Forge's and Lens's DMs) stay on 2026-12-02. Without it the last reports are on `retiredOn` itself.
 
 ## How the pipeline runs
 

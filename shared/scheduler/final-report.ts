@@ -82,7 +82,7 @@ export async function buildLensFinalReport(clientId: string, clientName: string,
 
   const lines = [
     `*${clientName}: Lens's final report (${dayLabel(since)} to ${dayLabel(today)})*`,
-    `This is the last Lens report for ${clientName}. From today Lens no longer syncs or reports on this account.`,
+    `This is the last Lens report for ${clientName}. Lens no longer syncs or reports on this account.`,
     "",
     `*Ads, whole time*`,
     `Spend: ${money(t.spend)}  ·  Leads: ${t.leads}  ·  Blended cost per lead: ${t.cpl !== null ? money(t.cpl) : "n/a"}`,
@@ -123,7 +123,7 @@ export async function buildForgeFinalReport(clientId: string, clientName: string
 
   const lines = [
     `*${clientName}: Forge's final report (${dayLabel(since)} to ${dayLabel(today)})*`,
-    `This is the last Forge report for ${clientName}. From today Forge stops checking this account's campaigns, flags and daily health reports.`,
+    `This is the last Forge report for ${clientName}. Forge no longer checks this account's campaigns, flags and daily health reports.`,
     "",
     `*Cost per lead by campaign type, whole time*`,
     ...(byFunnel.length

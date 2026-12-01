@@ -75,3 +75,29 @@ describe("a client that is not retired", () => {
     expect(mayStillReport("c", NEXT_DAY)).toBe(true);
   });
 });
+
+describe("stopping now while the last reports stay on a later day (finalReportOn)", () => {
+  // Mark, 2026-12-01 evening: "stop now"; the last reports stay on 2026-12-02.
+  const EVENING = new Date("2026-12-01T22:00:00.000Z"); // Dec 1, 18:30 local
+  beforeEach(() => fsMock.readFileSync.mockReturnValue(JSON.stringify({ retiredOn: "2026-12-01", finalReportOn: "2026-12-02", iris: { timezone: "America/St_Johns" } })));
+
+  it("is retired the same evening", () => {
+    expect(isClientRetired("c", EVENING)).toBe(true);
+  });
+
+  it("keeps the last reports on finalReportOn, not on the retirement day, and stops them after", () => {
+    expect(isFinalReportDay("c", EVENING)).toBe(false);
+    expect(mayStillReport("c", EVENING)).toBe(true);
+    expect(isFinalReportDay("c", REPORT)).toBe(true);
+    expect(mayStillReport("c", REPORT)).toBe(true);
+    expect(isFinalReportDay("c", NEXT_DAY)).toBe(false);
+    expect(mayStillReport("c", NEXT_DAY)).toBe(false);
+  });
+
+  it("ignores a finalReportOn that is earlier than retiredOn or not a date", () => {
+    fsMock.readFileSync.mockReturnValue(JSON.stringify({ retiredOn: "2026-12-02", finalReportOn: "2026-11-30", iris: { timezone: "America/St_Johns" } }));
+    expect(isFinalReportDay("c", REPORT)).toBe(true);
+    fsMock.readFileSync.mockReturnValue(JSON.stringify({ retiredOn: "2026-12-02", finalReportOn: "soon", iris: { timezone: "America/St_Johns" } }));
+    expect(isFinalReportDay("c", REPORT)).toBe(true);
+  });
+});

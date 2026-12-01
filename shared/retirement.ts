@@ -17,7 +17,7 @@ import { join } from "path";
  * scheduling code those loaders sit beside.
  */
 
-function readClientFile(clientId: string): { retiredOn?: string; iris?: { retiredOn?: string; timezone?: string } } | null {
+function readClientFile(clientId: string): { retiredOn?: string; finalReportOn?: string; iris?: { retiredOn?: string; timezone?: string } } | null {
   try {
     return JSON.parse(readFileSync(join(process.cwd(), "config", "clients", `${clientId}.json`), "utf-8"));
   } catch {
@@ -30,11 +30,17 @@ function localDay(now: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
-function retiredOnFor(clientId: string): { retiredOn: string; timeZone: string } | null {
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function retiredOnFor(clientId: string): { retiredOn: string; finalReportOn: string; timeZone: string } | null {
   const raw = readClientFile(clientId);
   const retiredOn = raw?.retiredOn ?? raw?.iris?.retiredOn;
-  if (typeof retiredOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(retiredOn)) return null;
-  return { retiredOn, timeZone: raw?.iris?.timezone || "America/St_Johns" };
+  if (typeof retiredOn !== "string" || !DAY.test(retiredOn)) return null;
+  // `finalReportOn` (optional) is the one day the last reports may still run, when that is later than the day the work
+  // stops. Mark, 2026-12-01 evening: "stop now" for 3 Percent, while Iris's, Forge's and Lens's last reports stay on
+  // 2026-12-02. With no such line the last reports are on the retirement day itself, as before.
+  const finalReportOn = typeof raw?.finalReportOn === "string" && DAY.test(raw.finalReportOn) && raw.finalReportOn >= retiredOn ? raw.finalReportOn : retiredOn;
+  return { retiredOn, finalReportOn, timeZone: raw?.iris?.timezone || "America/St_Johns" };
 }
 
 /** True from the start of `retiredOn` (client-local) onward: no agent may do anything for this client. */
@@ -43,14 +49,14 @@ export function isClientRetired(clientId: string, now: Date = new Date()): boole
   return r !== null && localDay(now, r.timeZone) >= r.retiredOn;
 }
 
-/** True on the retirement day itself: the day of her last report. */
+/** True on the day of the last reports (`finalReportOn`, else the retirement day itself). */
 export function isFinalReportDay(clientId: string, now: Date = new Date()): boolean {
   const r = retiredOnFor(clientId);
-  return r !== null && localDay(now, r.timeZone) === r.retiredOn;
+  return r !== null && localDay(now, r.timeZone) === r.finalReportOn;
 }
 
-/** The reports (nightly lead review, morning summary) run up to and including the retirement day, then stop. */
+/** The reports (nightly lead review, morning summary) run up to and including the last-report day, then stop. */
 export function mayStillReport(clientId: string, now: Date = new Date()): boolean {
   const r = retiredOnFor(clientId);
-  return r === null || localDay(now, r.timeZone) <= r.retiredOn;
+  return r === null || localDay(now, r.timeZone) <= r.finalReportOn;
 }
