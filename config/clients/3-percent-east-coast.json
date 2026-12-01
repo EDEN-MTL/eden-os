@@ -3,6 +3,7 @@
   "clientName": "3 Percent East Coast",
   "retiredOn": "2026-12-02",
   "retiredOnNote": "Mark and Jacob, 2026-12-01: 3 Percent East Coast is retired from EDEN OS from the start of this day (client-local). No agent works the account: Iris places no calls or texts and queues nothing (her last report is the morning summary on this day), Ember sends nothing, Forge and Lens stop syncing and reporting, Scout takes no new leads. Nothing is deleted. Remove this line to bring the client back. See shared/retirement.ts.",
+  "finalReport": { "dmUserId": "U07H26WUGP5", "note": "Mark, 2026-12-01: Forge and Lens send their final report on the retirement day as a direct message to him (U07H26WUGP5 = Mark Christian Nuada), not to the ops channel (shared/scheduler/final-report.ts)." },
   "industry": "real-estate",
   "market": {
     "city": "St. John's",
