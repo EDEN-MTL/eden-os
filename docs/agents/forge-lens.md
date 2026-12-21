@@ -1,5 +1,9 @@
 # Forge (ads health) and Lens (reports) working notes
 
+## Lens is paused (2026-12-22)
+
+Mark: "lens must stop working now. there is no need to report in slack for now." `shared/lens-pause.ts` (`isLensPaused()`, true unless the env var `LENS_PAUSED=false`) switches off Lens's scheduled work for every client: the Monday and 1st-of-month Slack reports (`runLensReport`), the hourly appointment sync (`runAppointmentSync`) and the Lens half of the final report (`runFinalForgeLensReports`; Forge's still goes). Not touched: Forge, the GHL lead sync, the Lens dashboard (reads stored data only) and the Lens Slack persona. To bring Lens back set `LENS_PAUSED=false` on the Render API service and restart. Tests run with Lens on (`vitest.setup.ts`); `shared/lens-pause.test.ts` checks the real switch.
+
 ## Forge campaign health
 
 `agents/forge/ads/health.ts` + Forge tool `get_campaign_health` give each campaign /

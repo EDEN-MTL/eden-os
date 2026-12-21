@@ -24,6 +24,7 @@ vi.mock("../../agents/lens/funnel", async () => {
 });
 
 import { isFinalReportDay } from "../retirement";
+import { isLensPaused } from "../lens-pause";
 import { lifetimeByFunnel, runFinalForgeLensReports } from "./final-report";
 import type { AttributionReportRow } from "../../agents/forge/ads/attribution";
 
@@ -37,6 +38,7 @@ const NOW = new Date("2026-12-02T12:15:00Z");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isLensPaused).mockReturnValue(false);
   process.env.LENS_OPS_CHANNEL = "C-OPS";
   queryMock.mockImplementation(async (sql: string) =>
     sql.includes("meta_credentials") ? [{ client_id: THREE_PERCENT }, { client_id: "eden" }] : [{ since: "2026-08-24" }]
@@ -52,6 +54,7 @@ beforeEach(() => {
 });
 
 afterAll(() => {
+  vi.mocked(isLensPaused).mockReturnValue(false);
   vi.mocked(isFinalReportDay).mockReturnValue(false);
 });
 
@@ -88,6 +91,12 @@ describe("runFinalForgeLensReports", () => {
     expect(forge[1].text).toContain("Forge's final report");
     expect(forge[1].text).toContain("Buyer: $3,000 spent · 60 leads · $50/lead");
     expect(forge[1].text).toContain("Seller: $1,200 spent · 20 leads · $60/lead");
+  });
+
+  it("while Lens is paused, sends no Lens message but still sends Forge's", async () => {
+    vi.mocked(isLensPaused).mockReturnValue(true);
+    await runFinalForgeLensReports(NOW);
+    expect(sendMessageMock.mock.calls.map(([agent]) => agent)).toEqual(["forge"]);
   });
 
   it("warns that the ads keep spending until someone pauses them on Meta", async () => {

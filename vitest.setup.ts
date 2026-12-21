@@ -12,3 +12,9 @@ vi.mock("./shared/retirement", () => ({
   isFinalReportDay: vi.fn(() => false),
   mayStillReport: vi.fn(() => true),
 }));
+
+/**
+ * Lens is paused by default in production (shared/lens-pause.ts). Tests of Lens's jobs run as if it were on; the one
+ * test that checks the pause itself says so explicitly (vi.mocked(isLensPaused).mockReturnValue(true), or importActual).
+ */
+vi.mock("./shared/lens-pause", () => ({ isLensPaused: vi.fn(() => false) }));

@@ -41,6 +41,7 @@ import { adsManagerUrl, slackLink } from "../../agents/forge/ads/links";
 import { ageFooter, createdChain } from "../../agents/forge/ads/age";
 import { listEmberClientIds, loadEmberConfig } from "../../agents/ember/config";
 import { isClientRetired } from "../retirement";
+import { isLensPaused } from "../lens-pause";
 import { runFinalForgeLensReports } from "./final-report";
 import { runEmberScanForClient } from "../../agents/ember/scan";
 import { sendPendingForClient } from "../../agents/ember/send";
@@ -144,6 +145,10 @@ async function funnelSections(clientId: string, month: ReturnType<typeof previou
 }
 
 async function runLensReport(kind: "weekly" | "monthly"): Promise<void> {
+  if (isLensPaused()) {
+    console.log(`[SCHEDULER] Lens is paused (shared/lens-pause.ts): not sending the ${kind} Lens report`);
+    return;
+  }
   const opsChannel = process.env.LENS_OPS_CHANNEL;
   if (!opsChannel) {
     console.warn(`[SCHEDULER] LENS_OPS_CHANNEL not set, skipping ${kind} Lens report`);

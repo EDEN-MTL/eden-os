@@ -15,6 +15,7 @@ import { query } from "../db";
 import { sendMessage } from "../slack";
 import { getMetaConfig, MetaClient } from "../meta";
 import { isFinalReportDay } from "../retirement";
+import { isLensPaused } from "../lens-pause";
 import { attributionReport, type AttributionReportRow } from "../../agents/forge/ads/attribution";
 import { getCampaignHealth } from "../../agents/forge/ads/health";
 import { computeTotals } from "../../agents/lens/report";
@@ -177,6 +178,7 @@ export async function runFinalForgeLensReports(now: Date = new Date()): Promise<
       ["lens", buildLensFinalReport],
       ["forge", buildForgeFinalReport],
     ] as const) {
+      if (agent === "lens" && isLensPaused()) continue; // Lens is switched off (shared/lens-pause.ts): no Lens message, Forge's still goes
       try {
         await sendMessage(agent, { channel: to, text: await build(clientId, clientName, today) });
         console.log(`[FINAL-REPORT] ${agent} final report for ${clientId} sent as a direct message`);
