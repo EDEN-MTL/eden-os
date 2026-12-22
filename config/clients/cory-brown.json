@@ -1,0 +1,18 @@
+{
+  "clientId": "cory-brown",
+  "clientName": "Cory Brown",
+  "industry": "real-estate",
+  "market": {
+    "city": "Edmonton",
+    "region": "AB",
+    "country": "CA",
+    "currency": "CAD"
+  },
+  "ghl": {
+    "locationId": "rWOnGUsltOnYlYYCYaxX",
+    "_note": "Mark, 2026-12-23: setting Cory up as 3 Percent was. Location id read from Cory's GHL sub-account the same day. No agent block yet (no iris, ember, forge, lens, scout), so nothing calls, texts or posts for Cory. Each block is added after its stage names, field keys and calendar ids are verified against the live account. Credentials go in ghl_credentials through the dashboard's Settings page, never in this file."
+  },
+  "slack": {
+    "clientChannel": "cory-eden"
+  }
+}
