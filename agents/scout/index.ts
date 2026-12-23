@@ -5,6 +5,7 @@ import { eventBus } from "../../shared/events";
 import { buildKeyToId, normaliseLead, NormalisedLead, ScoutConfig } from "./intake";
 import { findOpenOpportunitiesForContact, getContact, getCustomFieldDefs, getGhlConfig } from "../../shared/ghl";
 import { assessLeadHistory, notifyReturningLead, warnHistoryUnverified } from "./returning";
+import { postNewLeadAlert } from "./new-lead-alert";
 
 class ScoutAgent extends BaseAgent {
   constructor() {
@@ -127,6 +128,7 @@ export function processLead(payload: any, clientId: string): NormalisedLead | nu
 eventBus.subscribe("lead.captured", async (event) => {
   const clientId = clientIdForLocation(event.clientId) || event.clientId;
   const contactId = event.data.contactId;
+  if (contactId) await postNewLeadAlert(clientId, contactId); // only for a client with `newLeadAlert`; never throws
 
   const lead = (contactId ? await refreshLead(contactId, clientId) : null) ?? processLead(event.data, clientId);
   if (!lead) return;
