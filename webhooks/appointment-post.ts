@@ -1,7 +1,7 @@
 import { query } from "../shared/db";
 import { getGhlConfig, getContact, getContactAppointments, getCustomFieldDefs, listLocationUsers } from "../shared/ghl";
 import { sendMessage } from "../shared/slack";
-import { loadIrisConfig } from "../agents/iris";
+import { loadTeamPostTarget } from "./team-post-target";
 import { buildKeyToId, readField } from "../agents/scout/intake";
 import { formatLocal } from "../agents/iris/cadence";
 import { linkLineFor } from "../agents/iris/links";
@@ -83,9 +83,8 @@ export async function postAppointmentToSlack(
 ): Promise<void> {
   let claimId: string | null = null;
   try {
-    const config = loadIrisConfig(clientId);
-    const target = config?.liveTransferSlack;
-    if (!config || !target) return;
+    const target = loadTeamPostTarget(clientId);
+    if (!target) return;
     const ghlConfig = await getGhlConfig(clientId);
     if (!ghlConfig) return;
 
@@ -114,7 +113,7 @@ export async function postAppointmentToSlack(
     const contact = contactResp?.contact ?? contactResp;
     const leadName = [contact?.firstName, contact?.lastName].filter(Boolean).join(" ").trim() || contact?.name || contactId;
     const defs = await getCustomFieldDefs(ghlConfig.locationId, ghlConfig.apiKey);
-    const notes = readField(contact?.customFields, config.callbackNotesFieldKey, buildKeyToId(defs)) ?? null;
+    const notes = target.notesFieldKey ? (readField(contact?.customFields, target.notesFieldKey, buildKeyToId(defs)) ?? null) : null;
 
     const agentId = appointment.assignedUserId || contact?.assignedTo;
     let agentName: string | null = null;
@@ -136,11 +135,11 @@ export async function postAppointmentToSlack(
         clientLabel: target.clientLabel,
         agentName,
         leadName,
-        when: formatAppointmentTime(appointment.startTime, config.timezone || "America/St_Johns"),
+        when: formatAppointmentTime(appointment.startTime, target.timezone),
         bookedBy: options.bookedBy ?? null,
         notes,
         // The contact page always; the exact Vapi call too when Iris booked it on a call.
-        links: await linkLineFor(clientId, contactId, options.callId, config.vapiCallUrlTemplate),
+        links: await linkLineFor(clientId, contactId, options.callId, target.vapiCallUrlTemplate),
       }),
     });
   } catch (error) {

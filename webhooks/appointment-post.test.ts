@@ -103,6 +103,19 @@ describe("postAppointmentToSlack", () => {
     expect((db.query.mock.calls[0] as unknown as [string, unknown[]])[1]).toEqual(["3-percent-east-coast", "new", "c1"]);
   });
 
+  it("posts for a client without Iris from its teamPosts setting, as Iris, in its own timezone (Cory Brown)", async () => {
+    setup([{ id: "1" }]);
+    iris.loadIrisConfig.mockReturnValue(null);
+    // 19:00Z is 1:00 PM in Edmonton on October 9 (MDT).
+    ghl.getContactAppointments.mockResolvedValue([{ id: "a1", appointmentStatus: "confirmed", dateAdded: "2026-10-08 10:00:00", startTime: "2026-10-09T19:00:00Z" }]);
+    await postAppointmentToSlack("cory-brown", "c1");
+    const [agent, msg] = slack.sendMessage.mock.calls[0] as unknown as [string, { channel: string; text: string }];
+    expect(agent).toBe("iris");
+    expect(msg.channel).toBe("C0BR8F84LUD");
+    expect(msg.text).toContain("Appointment Booked for Cory Brown with an agent (not assigned yet)");
+    expect(msg.text).toContain("When: Friday, October 9 at 1:00 PM");
+  });
+
   it("stays quiet when the other path already posted this appointment", async () => {
     setup([]);
     await postAppointmentToSlack("3-percent-east-coast", "c1", { appointmentId: "new", bookedBy: "Iris (live call)" });

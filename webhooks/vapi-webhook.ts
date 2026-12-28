@@ -5,6 +5,7 @@ import { getGhlConfig, getContact, addContactTags, findOpenOpportunitiesForConta
 import { sendMessage, uploadFile } from "../shared/slack";
 import { appendHistory } from "../shared/conversation-memory";
 import { loadIrisConfig, loadClientBranding } from "../agents/iris";
+import { loadTeamPostTarget } from "./team-post-target";
 import { reopenForNextAttempt, reopenAfterMissedCallback, scheduleExplicitCallback, holdForTextReply, reopenNoShowAfterMiss, closeNoShowFollowUp, SWEEP_SOURCE } from "../agents/iris/dial-pending";
 import { maybeHonorVoiceStop } from "../agents/iris/voice-stop";
 import { NO_SHOW_SOURCE } from "../agents/iris/no-show-state";
@@ -1320,9 +1321,8 @@ export function formatLiveTransferPost(post: LiveTransferPost): string {
 export async function postLiveTransferToSlack(clientId: string, contactId: string, callId?: string | null): Promise<void> {
   let claimId: string | null = null;
   try {
-    const config = loadIrisConfig(clientId);
-    const target = config?.liveTransferSlack;
-    if (!config || !target) return;
+    const target = loadTeamPostTarget(clientId);
+    if (!target) return;
     const ghlConfig = await getGhlConfig(clientId);
     if (!ghlConfig) return;
 
@@ -1347,7 +1347,7 @@ export async function postLiveTransferToSlack(clientId: string, contactId: strin
     const leadName = [contact?.firstName, contact?.lastName].filter(Boolean).join(" ").trim() || contact?.name || contactId;
 
     const defs = await getCustomFieldDefs(ghlConfig.locationId, ghlConfig.apiKey);
-    const notes = readField(contact?.customFields, config.callbackNotesFieldKey, buildKeyToId(defs)) ?? null;
+    const notes = target.notesFieldKey ? (readField(contact?.customFields, target.notesFieldKey, buildKeyToId(defs)) ?? null) : null;
 
     let agentName: string | null = null;
     if (contact?.assignedTo) {
@@ -1364,7 +1364,7 @@ export async function postLiveTransferToSlack(clientId: string, contactId: strin
     await sendMessage("iris", {
       channel: target.channel,
       // The contact page always; the exact Vapi call too when Iris did the transfer on a call (a hand-made one has no call).
-      text: formatLiveTransferPost({ intent, clientLabel: target.clientLabel, agentName, leadName, notes, links: await linkLineFor(clientId, contactId, callId, config.vapiCallUrlTemplate) }),
+      text: formatLiveTransferPost({ intent, clientLabel: target.clientLabel, agentName, leadName, notes, links: await linkLineFor(clientId, contactId, callId, target.vapiCallUrlTemplate) }),
     });
   } catch (error) {
     console.error(`[VAPI] Failed to post the live transfer for ${contactId} to Slack:`, error instanceof Error ? error.message : error);

@@ -14,7 +14,7 @@
   },
   "slack": {
     "clientChannel": "cory-eden",
-    "_routing": "Mark, 2026-12-23: bookings and live transfers go to #cory-eden (C0A7CALLR7U, Cory is in it); summaries and errors go to #backend-ops so Cory does not see internal notes. Bookings and transfers are wired with Iris's settings (iris.liveTransferSlack)."
+    "_routing": "Mark, 2026-12-24: new leads go to #newleads (newLeadAlert); bookings and live transfers go to #live-transfers-and-booked-appointments (teamPosts); summaries and errors go to #backend-ops."
   },
   "newLeadAlert": {
     "channel": "C0BRPC7FUMU",
@@ -27,5 +27,12 @@
       "Working with Realtor": "contact.are_you_working_with_a_realtor_"
     },
     "fieldsNote": "Verified 2026-12-23 on Cory's 30 newest leads: each of the three was filled on 29."
+  },
+  "teamPosts": {
+    "_note": "Mark, 2026-12-24: booked appointments and live transfers go to #live-transfers-and-booked-appointments (private, so the channel id), the same channel 3 Percent used; not #cory-eden. The Iris bot posts them even while Iris is off (she is already in the channel); an iris.liveTransferSlack block takes over once she is on. GHL fires them: a webhook step (type AppointmentBooked / LiveTransfer) in the \"A1. Sales Team Appt Booked\" and \"A1. Live Transfer Automation\" workflows.",
+    "channel": "C0BR8F84LUD",
+    "clientLabel": "Cory Brown",
+    "notesFieldKey": "contact.isa_notes",
+    "timezone": "America/Edmonton"
   }
 }
