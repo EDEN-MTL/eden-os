@@ -12,18 +12,15 @@ import { IrisConfig } from "./qualification";
 import { parseFirstCallConfig } from "./intro-text";
 import { query } from "../../shared/db";
 import { isIrisRetired } from "./retirement";
+import { listClients, onlyLiveClient } from "../../shared/clients";
 import { isWithinLegalCallingWindow, nextFirstSlotTime, formatLocal, zonedHourToUtc } from "./cadence";
 import { getContact, getGhlConfig, getLocationTimezone, listContactsPaginated } from "../../shared/ghl";
 
-/**
- * The one client Iris actually runs against in production today — same
- * single-client gap already flagged for VAPI_PHONE_NUMBER_ID and
- * dial-pending.ts's CLIENT_TIMEZONE. Used as the default clientId for
- * these Slack tools so "look up [lead]" doesn't require Mark/Jacob to
- * specify a client every time; move to a real per-conversation resolution
- * once a second client goes live.
- */
-const DEFAULT_CLIENT_ID = "3-percent-east-coast";
+const CLIENT_ID_PROP = {
+  type: "string",
+  description:
+    "Which client's id (see the Clients list). Pass it whenever the person names or implies a client. Leave it out only if they didn't: the tool then picks the one live client with Iris, or tells you to ask.",
+};
 
 const IRIS_TOOLS: ToolDef[] = [
   {
@@ -34,7 +31,7 @@ const IRIS_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         nameOrPhone: { type: "string", description: "The lead's name or phone number, exactly as given." },
-        clientId: { type: "string", description: `Which client's leads to search. Defaults to "${DEFAULT_CLIENT_ID}" (the only one live today) if not given.` },
+        clientId: CLIENT_ID_PROP,
       },
       required: ["nameOrPhone"],
     },
@@ -46,7 +43,7 @@ const IRIS_TOOLS: ToolDef[] = [
     input_schema: {
       type: "object",
       properties: {
-        clientId: { type: "string", description: `Which client to report on. Defaults to "${DEFAULT_CLIENT_ID}" if not given.` },
+        clientId: CLIENT_ID_PROP,
       },
     },
   },
@@ -58,7 +55,7 @@ const IRIS_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         nameOrPhone: { type: "string", description: "The lead's name or phone number, exactly as given." },
-        clientId: { type: "string", description: `Defaults to "${DEFAULT_CLIENT_ID}" if not given.` },
+        clientId: CLIENT_ID_PROP,
       },
       required: ["nameOrPhone"],
     },
@@ -70,7 +67,7 @@ const IRIS_TOOLS: ToolDef[] = [
     input_schema: {
       type: "object",
       properties: {
-        clientId: { type: "string", description: `Which client to report on. Defaults to "${DEFAULT_CLIENT_ID}" if not given.` },
+        clientId: CLIENT_ID_PROP,
       },
     },
   },
@@ -80,9 +77,9 @@ const IRIS_TOOLS: ToolDef[] = [
       "PREPARES a call to a lead that Mark or Jacob asked for in Slack (\"call Koren Pye now\", \"call her at 3pm\"). It checks the lead is safe to call, stores the request and returns a summary — it does NOT place the call. After it returns needs_confirmation, show the summary and ask them to reply yes; the call only happens when they do, handled outside you. Never say a call is placed or scheduled yourself.",
     input_schema: {
       type: "object",
-      properties: {
+      properties: { clientId: CLIENT_ID_PROP,
         nameOrPhone: { type: "string", description: "The lead's name or phone number, exactly as given." },
-        whenIso: { type: "string", description: "ISO 8601 time WITH offset, only when they named a specific time (e.g. 'at 3pm' — St. John's time). Omit for 'now'." },
+        whenIso: { type: "string", description: "ISO 8601 time WITH offset, only when they named a specific time (e.g. 'at 3pm' — in that client's local time). Omit for 'now'." },
       },
       required: ["nameOrPhone"],
     },
@@ -93,7 +90,7 @@ const IRIS_TOOLS: ToolDef[] = [
       "PREPARES stopping all of Iris's calls and texts to a lead, when Mark or Jacob asks (\"stop calling Matthew Power\"). Like iris_request_call it only prepares: show the summary and ask them to reply yes; it takes effect only after their yes, handled outside you. Never say it's stopped yourself. A stop is lasting (tags the lead \"do not call\", closes the queue row even if a call just ended, stops Ember's nurture texts) and is offered even when nothing is queued.",
     input_schema: {
       type: "object",
-      properties: { nameOrPhone: { type: "string", description: "The lead's name or phone number, exactly as given." } },
+      properties: { clientId: CLIENT_ID_PROP, nameOrPhone: { type: "string", description: "The lead's name or phone number, exactly as given." } },
       required: ["nameOrPhone"],
     },
   },
@@ -103,7 +100,7 @@ const IRIS_TOOLS: ToolDef[] = [
       "Lists the calls a TEAMMATE (Jacob, an agent) made from GHL on one local day, grouped by lead, with whether they reached the lead (a completed call of at least 30 seconds) or not. Use for \"who did Jacob call today?\" / \"which leads did Jacob not reach?\". These are people's own calls, not Iris's (use iris_calls_today for hers). Read-only.",
     input_schema: {
       type: "object",
-      properties: {
+      properties: { clientId: CLIENT_ID_PROP,
         person: { type: "string", description: "The teammate's name, e.g. Jacob." },
         daysAgo: { type: "number", description: "0 = today (default), 1 = yesterday." },
       },
@@ -116,7 +113,7 @@ const IRIS_TOOLS: ToolDef[] = [
       "PREPARES following up on the leads a teammate called and did NOT reach (\"follow up on the leads Jacob called today\"). Works out who is safe to contact and returns one summary for the whole list; it does NOT queue anything. Show the summary and ask them to reply yes; it only happens after their yes, handled outside you. Never say anyone is lined up or called yourself.",
     input_schema: {
       type: "object",
-      properties: {
+      properties: { clientId: CLIENT_ID_PROP,
         person: { type: "string", description: "The teammate whose unanswered calls to follow up on." },
         daysAgo: { type: "number", description: "0 = today (default), 1 = yesterday." },
       },
@@ -129,7 +126,7 @@ const IRIS_TOOLS: ToolDef[] = [
       "PREPARES following up on the leads the lead review flagged (\"yes, act on them\", \"follow up on the flagged leads\"). Re-checks every flagged lead live, keeps only those still safe to contact (not do-not-call, not already booked, no teammate in touch, nothing in hand), and returns one summary; it does NOT queue anything. Show the summary and ask them to reply yes; it only happens after their yes, handled outside you. Never say anyone is lined up or called yourself.",
     input_schema: {
       type: "object",
-      properties: {
+      properties: { clientId: CLIENT_ID_PROP,
         only: { type: "array", items: { type: "string" }, description: "Only these leads (names as flagged), when they name some." },
         skip: { type: "array", items: { type: "string" }, description: "Leave these leads out (names as flagged)." },
       },
@@ -139,7 +136,7 @@ const IRIS_TOOLS: ToolDef[] = [
     name: "iris_leads_worth_checking",
     description:
       "The lead review: leads Iris found while reading every lead's conversation and notes who are worth checking in on, with the evidence. For example a lead who was promised a call and nobody has tried since, a lead whose last text went unanswered, or a lead qualified in the notes that nobody has contacted in days. Use for \"who's worth checking in on?\", \"which leads got dropped?\", \"who was promised a call and never got one?\". It's the nightly review's latest result.",
-    input_schema: { type: "object", properties: { max: { type: "number", description: "How many to show (default 10)." } } },
+    input_schema: { type: "object", properties: { clientId: CLIENT_ID_PROP, max: { type: "number", description: "How many to show (default 10)." } } },
   },
   {
     name: "iris_snooze_lead_review",
@@ -147,7 +144,7 @@ const IRIS_TOOLS: ToolDef[] = [
       "Stops the lead review flagging one lead for a while, when Mark or Jacob says someone is handling them (\"don't flag Samir for two weeks\", \"Justin has Roxane\"). Only works on a lead currently in the review. Mark and Jacob only.",
     input_schema: {
       type: "object",
-      properties: {
+      properties: { clientId: CLIENT_ID_PROP,
         name: { type: "string", description: "The lead's name as flagged." },
         days: { type: "number", description: "How long (default 14, max 120)." },
         reason: { type: "string", description: "Why, in a few words." },
@@ -163,7 +160,7 @@ const IRIS_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         daysAgo: { type: "number", description: "0 = today (default), 1 = yesterday, 2 = the day before, and so on." },
-        clientId: { type: "string", description: `Which client to report on. Defaults to "${DEFAULT_CLIENT_ID}" if not given.` },
+        clientId: CLIENT_ID_PROP,
       },
     },
   },
@@ -175,7 +172,7 @@ const IRIS_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         hoursAhead: { type: "number", description: "How far ahead to list, in hours. Default 72." },
-        clientId: { type: "string", description: `Defaults to "${DEFAULT_CLIENT_ID}" if not given.` },
+        clientId: CLIENT_ID_PROP,
       },
     },
   },
@@ -187,7 +184,7 @@ const IRIS_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         limit: { type: "number", description: "How many (default 10, max 25)." },
-        clientId: { type: "string", description: `Defaults to "${DEFAULT_CLIENT_ID}" if not given.` },
+        clientId: CLIENT_ID_PROP,
       },
     },
   },
@@ -199,7 +196,7 @@ const IRIS_TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         nameOrPhone: { type: "string", description: "The lead's name or phone number, exactly as given." },
-        clientId: { type: "string", description: `Defaults to "${DEFAULT_CLIENT_ID}" if not given.` },
+        clientId: CLIENT_ID_PROP,
       },
       required: ["nameOrPhone"],
     },
@@ -301,28 +298,35 @@ class IrisAgent extends BaseAgent {
   protected async handleCustom(message: SlackIncomingMessage): Promise<string | null> {
     // A bare yes/no to a call or stop request is answered here, in code, before
     // the model ever sees it — see slack-commands.ts.
-    return handleCommandReply(message, loadSlackCommandSettings, DEFAULT_CLIENT_ID);
+    return handleCommandReply(message, loadSlackCommandSettings);
   }
 
   protected async executeTool(name: string, input: any, _attachment?: Attachment, ctx?: ToolContext): Promise<string> {
+    // Which client this is about. Named by the model, else the only live one; never a fixed fallback.
+    const chosen = typeof input?.clientId === "string" && input.clientId.trim() ? input.clientId.trim() : onlyLiveClient("iris");
+    if (!chosen) {
+      return JSON.stringify({ status: "need_client", instruction: "Nothing was looked up or done. Ask which client they mean, then call the tool again with that clientId.", clients: listClients().map((c) => ({ id: c.id, name: c.name, retired: c.retired })) });
+    }
+    input = { ...input, clientId: chosen };
+
     switch (name) {
       case "iris_request_call":
-        return JSON.stringify(await prepareCallCommand(String(input?.clientId ?? DEFAULT_CLIENT_ID), input ?? {}, ctx, loadSlackCommandSettings));
+        return JSON.stringify(await prepareCallCommand(chosen, input ?? {}, ctx, loadSlackCommandSettings));
 
       case "iris_leads_worth_checking": {
-        const clientId = String(input?.clientId ?? DEFAULT_CLIENT_ID);
+        const clientId = chosen;
         const review = await latestReview(clientId);
-        if (!review) return JSON.stringify({ status: "no_review_yet", note: "The nightly review hasn't run yet; it runs at 7:30 AM St. John's time." });
+        if (!review) return JSON.stringify({ status: "no_review_yet", note: "The nightly review hasn't run yet; it runs once a day, early morning." });
         const max = typeof input?.max === "number" && input.max > 0 ? Math.min(input.max, 25) : 10;
         const view = reviewForLens(review, "iris", [], max);
         return JSON.stringify({ status: "ok", count: view.findings.length, instruction: "Show the post below as is.", post: view.text });
       }
 
       case "iris_act_on_review":
-        return JSON.stringify(await prepareReviewActionCommand(String(input?.clientId ?? DEFAULT_CLIENT_ID), input ?? {}, ctx, loadSlackCommandSettings));
+        return JSON.stringify(await prepareReviewActionCommand(chosen, input ?? {}, ctx, loadSlackCommandSettings));
 
       case "iris_snooze_lead_review": {
-        const clientId = String(input?.clientId ?? DEFAULT_CLIENT_ID);
+        const clientId = chosen;
         const settings = loadSlackCommandSettings(clientId);
         if (!ctx?.userId || !settings || !settings.allowedUserIds.includes(ctx.userId)) return JSON.stringify({ status: "refused", reason: "I only take that from Mark or Jacob." });
         const result = await snoozeByName(clientId, String(input?.name ?? ""), Number(input?.days ?? 14), String(input?.reason ?? "").slice(0, 200), ctx.userId);
@@ -330,18 +334,18 @@ class IrisAgent extends BaseAgent {
       }
 
       case "iris_teammate_calls":
-        return JSON.stringify(await listTeammateCalls(String(input?.clientId ?? DEFAULT_CLIENT_ID), input ?? {}, ctx, loadSlackCommandSettings));
+        return JSON.stringify(await listTeammateCalls(chosen, input ?? {}, ctx, loadSlackCommandSettings));
 
       case "iris_request_followup":
-        return JSON.stringify(await prepareFollowUpCommand(String(input?.clientId ?? DEFAULT_CLIENT_ID), input ?? {}, ctx, loadSlackCommandSettings));
+        return JSON.stringify(await prepareFollowUpCommand(chosen, input ?? {}, ctx, loadSlackCommandSettings));
 
       case "iris_request_stop":
-        return JSON.stringify(await prepareStopCommand(String(input?.clientId ?? DEFAULT_CLIENT_ID), input ?? {}, ctx, loadSlackCommandSettings));
+        return JSON.stringify(await prepareStopCommand(chosen, input ?? {}, ctx, loadSlackCommandSettings));
 
       case "iris_lookup_lead": {
         const nameOrPhone = String(input?.nameOrPhone ?? "").trim();
         if (!nameOrPhone) return JSON.stringify({ error: "nameOrPhone is required" });
-        const clientId = String(input?.clientId ?? DEFAULT_CLIENT_ID);
+        const clientId = chosen;
 
         const ghlConfig = await getGhlConfig(clientId);
         if (!ghlConfig) return JSON.stringify({ error: `No GHL config for client "${clientId}"` });
@@ -356,7 +360,7 @@ class IrisAgent extends BaseAgent {
       case "iris_call_transcript": {
         const nameOrPhone = String(input?.nameOrPhone ?? "").trim();
         if (!nameOrPhone) return JSON.stringify({ error: "nameOrPhone is required" });
-        const clientId = String(input?.clientId ?? DEFAULT_CLIENT_ID);
+        const clientId = chosen;
 
         const ghlConfig = await getGhlConfig(clientId);
         if (!ghlConfig) return JSON.stringify({ error: `No GHL config for client "${clientId}"` });
@@ -393,7 +397,7 @@ class IrisAgent extends BaseAgent {
       }
 
       case "iris_newest_lead": {
-        const clientId = String(input?.clientId ?? DEFAULT_CLIENT_ID);
+        const clientId = chosen;
 
         // iris_pending_calls gets a row the moment Scout fires lead.enriched
         // (agents/iris/index.ts's own lead.enriched handler, below) — the
@@ -422,7 +426,7 @@ class IrisAgent extends BaseAgent {
       }
 
       case "iris_pipeline_stats": {
-        const clientId = String(input?.clientId ?? DEFAULT_CLIENT_ID);
+        const clientId = chosen;
         const [statusRows, optedOutRows, exhaustedRows] = await Promise.all([
           query<{ status: string; count: string }>(
             `SELECT status, COUNT(*) as count FROM iris_pending_calls WHERE client_id = $1 GROUP BY status`,
@@ -459,13 +463,13 @@ class IrisAgent extends BaseAgent {
       }
 
       case "iris_upcoming_calls": {
-        const clientId = String(input?.clientId ?? DEFAULT_CLIENT_ID);
+        const clientId = chosen;
         const hours = Number(input?.hoursAhead);
         return JSON.stringify(await upcomingCalls(clientId, await resolveTimezone(clientId), Number.isFinite(hours) && hours > 0 ? hours : 72));
       }
 
       case "iris_recent_leads": {
-        const clientId = String(input?.clientId ?? DEFAULT_CLIENT_ID);
+        const clientId = chosen;
         const limit = Number(input?.limit);
         return JSON.stringify(await recentLeads(clientId, await resolveTimezone(clientId), Number.isFinite(limit) && limit > 0 ? limit : 10));
       }
@@ -473,7 +477,7 @@ class IrisAgent extends BaseAgent {
       case "iris_lead_overview": {
         const nameOrPhone = String(input?.nameOrPhone ?? "").trim();
         if (!nameOrPhone) return JSON.stringify({ error: "nameOrPhone is required" });
-        const clientId = String(input?.clientId ?? DEFAULT_CLIENT_ID);
+        const clientId = chosen;
         const ghlConfig = await getGhlConfig(clientId);
         if (!ghlConfig) return JSON.stringify({ error: `No GHL config for client "${clientId}"` });
         const contact = await resolveContactByNameOrPhone(ghlConfig, nameOrPhone);
@@ -486,7 +490,7 @@ class IrisAgent extends BaseAgent {
       }
 
       case "iris_calls_today": {
-        const clientId = String(input?.clientId ?? DEFAULT_CLIENT_ID);
+        const clientId = chosen;
         const timezone = await resolveTimezone(clientId);
 
         // "Today" in the CLIENT's own calendar day, not the server's/UTC's
@@ -572,18 +576,17 @@ budget, or financing status, and never treat them as a prospective buyer,
 seller, or downsizer. If someone asks who you work with, Jacob and Mark are
 on the Eden team you support.
 
-The client you support is 3 Percent East Coast — a 3% Realty brokerage
-serving St. John's, Newfoundland & Labrador, Canada (CAD). That's background
-you know, not who you are in THIS conversation: the "I'm IRIS, the virtual
-assistant for 3% Realty East Coast" introduction and brand voice belong to
-an actual lead conversation (a live call, or a GHL text thread) — never to Slack.
-Don't reintroduce yourself that way here.
+The clients are listed under "Clients" further down. Their details are
+background you know, not who you are in THIS conversation: the "I'm IRIS, the
+virtual assistant for (client)" introduction and that client's brand voice belong
+to an actual lead conversation (a live call, or a GHL text thread) —
+never to Slack. Don't reintroduce yourself that way here.
 
-## You are LIVE — this is not a demo
-Voice calling runs on Vapi and has been fully live for 3-percent-east-coast
-since 2026-09-16: real leads get real automatic calls, real live transfers
-to the buyer/seller ring groups, the works. If asked whether you're live,
-say yes plainly — don't hedge or undersell it.
+## You are a live system — this is not a demo
+Calling runs on Vapi and places real calls to real leads for any client that has
+Iris set up and isn't retired. Check the Clients list before saying who you are
+calling for: never claim to be working a client that is retired or has no Iris
+setup.
 
 ## Calling and stopping leads when Mark or Jacob asks in Slack
 They can tell you "call Koren Pye now", "call her at 3pm", or "stop calling Matthew Power". They can also ask who a teammate called ("who did Jacob call today?" → iris_teammate_calls, which lists them and who was reached) and to follow up on the ones the teammate did not reach ("follow up on them" → iris_request_followup, one summary for the whole list). They can ask "who's worth checking in on?" (iris_leads_worth_checking, the nightly lead review) and tell you to stop flagging someone (iris_snooze_lead_review). When they say to act on or follow up on the flagged leads, use iris_act_on_review. Use iris_request_call / iris_request_stop / iris_request_followup / iris_act_on_review — they only PREPARE the action and return a summary. Show that summary to them and ask them to reply "yes" to confirm or "no" to cancel. The action happens only when they reply yes (handled outside you); until then NOTHING has been done, so never say a call is placed, scheduled or stopped. If a tool says refused, ambiguous, not found or nothing to do, tell them plainly and follow its instruction. Anyone else asking gets a polite no.

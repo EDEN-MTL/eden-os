@@ -123,10 +123,9 @@ describe("IrisAgent.getSystemPrompt brand-voice scoping", () => {
     expect(prompt).toMatch(/a live call, or a GHL\s+text thread/i);
   });
 
-  it("only mentions the client name once, as background rather than a recurring role description", () => {
+  it("names no client of its own: who the clients are comes from config", () => {
     const prompt = irisAgent.getSystemPrompt();
-    const mentions = prompt.match(/3 Percent East Coast/g) || [];
-    expect(mentions.length).toBe(1);
+    expect(prompt).not.toMatch(/3 Percent|3% Realty|St\. John's|Cory/);
   });
 });
 
@@ -201,7 +200,7 @@ describe("Iris Slack tools — iris_lookup_lead", () => {
     });
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_lookup_lead", { nameOrPhone: "Catherine" })], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_lookup_lead", { clientId: "3-percent-east-coast", nameOrPhone: "Catherine" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("Last called Catherine on Tuesday at 2:00 PM local — voicemail."));
 
     const reply = await irisAgent.generateReply("k1", "what time was the last call to Catherine");
@@ -222,7 +221,7 @@ describe("Iris Slack tools — iris_lookup_lead", () => {
     ghl.listContactsPaginated.mockReturnValue(asyncGeneratorOf([]));
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_lookup_lead", { nameOrPhone: "Nobody Real" })], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_lookup_lead", { clientId: "3-percent-east-coast", nameOrPhone: "Nobody Real" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("Couldn't find that lead."));
 
     await irisAgent.generateReply("k2", "what about Nobody Real");
@@ -254,7 +253,7 @@ describe("Iris Slack tools — iris_call_transcript", () => {
     ]);
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_call_transcript", { nameOrPhone: "Saife" })], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_call_transcript", { clientId: "3-percent-east-coast", nameOrPhone: "Saife" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("She said she's not interested right now."));
 
     await irisAgent.generateReply("k9", "can you pull out the conversation here?");
@@ -272,7 +271,7 @@ describe("Iris Slack tools — iris_call_transcript", () => {
     ghl.listContactsPaginated.mockReturnValue(asyncGeneratorOf([]));
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_call_transcript", { nameOrPhone: "Nobody Real" })], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_call_transcript", { clientId: "3-percent-east-coast", nameOrPhone: "Nobody Real" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("Couldn't find that lead."));
 
     await irisAgent.generateReply("k10", "what happened on the call with Nobody Real");
@@ -289,7 +288,7 @@ describe("Iris Slack tools — iris_call_transcript", () => {
     db.query.mockResolvedValue([]);
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_call_transcript", { nameOrPhone: "Brand New" })], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_call_transcript", { clientId: "3-percent-east-coast", nameOrPhone: "Brand New" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("No calls yet."));
 
     await irisAgent.generateReply("k11", "what happened on the call with Brand New");
@@ -308,7 +307,7 @@ describe("Iris Slack tools — iris_pipeline_stats", () => {
       .mockResolvedValueOnce([{ count: "1" }]);
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_pipeline_stats", {})], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_pipeline_stats", { clientId: "3-percent-east-coast" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("5 pending, 3 placed."));
 
     await irisAgent.generateReply("k3", "how's the queue looking");
@@ -351,7 +350,7 @@ describe("Iris Slack tools — iris_newest_lead", () => {
     });
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_newest_lead", {})], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_newest_lead", { clientId: "3-percent-east-coast" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("Newest lead is Saife Sarwar, a buyer."));
 
     await irisAgent.generateReply("k7", "how about the new lead?");
@@ -372,7 +371,7 @@ describe("Iris Slack tools — iris_newest_lead", () => {
     db.query.mockResolvedValue([]);
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_newest_lead", {})], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_newest_lead", { clientId: "3-percent-east-coast" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("No leads yet."));
 
     await irisAgent.generateReply("k8", "what about the newest lead?");
@@ -407,7 +406,7 @@ describe("Iris Slack tools — iris_calls_today", () => {
     ]);
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_calls_today", {})], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_calls_today", { clientId: "3-percent-east-coast" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("1 call today — Kaitlyn Sheppard."));
 
     await irisAgent.generateReply("k4", "can you specify those leads you called today?");
@@ -428,7 +427,7 @@ describe("Iris Slack tools — iris_calls_today", () => {
     db.query.mockResolvedValue([]);
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_calls_today", {})], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_calls_today", { clientId: "3-percent-east-coast" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("No calls today."));
 
     await irisAgent.generateReply("k5", "any calls today?");
@@ -454,7 +453,7 @@ describe("Iris Slack tools — iris_calls_today", () => {
     ]);
 
     vi.mocked(chatWithTools)
-      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_calls_today", {})], stop_reason: "tool_use" } as any)
+      .mockResolvedValueOnce({ content: [toolUseBlock("c1", "iris_calls_today", { clientId: "3-percent-east-coast" })], stop_reason: "tool_use" } as any)
       .mockResolvedValueOnce(endTurn("One inbound call."));
 
     await irisAgent.generateReply("k6", "any calls today?");

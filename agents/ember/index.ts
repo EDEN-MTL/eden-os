@@ -182,7 +182,7 @@ plainly. Respond concisely, like a teammate texting a quick update.`;
       case "ember_leads_worth_checking": {
         const clientId = resolveClientId(input);
         const review = await latestReview(clientId);
-        if (!review) return JSON.stringify({ status: "no_review_yet", note: "The nightly review hasn't run yet; it runs at 7:30 AM St. John's time." });
+        if (!review) return JSON.stringify({ status: "no_review_yet", note: "The nightly review hasn't run yet; it runs once a day, early morning." });
         const view = reviewForLens(review, "ember", loadEmberConfig(clientId)?.includeStages ?? []);
         return JSON.stringify({ status: "ok", count: view.findings.length, instruction: "Show the post below as is.", post: view.text });
       }

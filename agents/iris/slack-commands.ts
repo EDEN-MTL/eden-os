@@ -386,13 +386,14 @@ export async function prepareReviewActionCommand(
  * text when this message was a yes/no to a pending command of the sender's —
  * otherwise null, and the message goes to the model as usual.
  */
-export async function handleCommandReply(message: SlackIncomingMessage, loadSettings: SettingsLoader, clientId: string): Promise<string | null> {
+export async function handleCommandReply(message: SlackIncomingMessage, loadSettings: SettingsLoader): Promise<string | null> {
   const yes = isYes(message.text);
   const no = isNo(message.text);
   if (!yes && !no) return null;
 
   const rows = await query<{
     id: string;
+    client_id: string;
     kind: "call" | "stop" | "followup" | "review";
     contact_id: string;
     contact_name: string;
@@ -400,7 +401,7 @@ export async function handleCommandReply(message: SlackIncomingMessage, loadSett
     created_at: Date;
     batch: { id: string; name: string }[] | null;
   }>(
-    `SELECT id, kind, contact_id, contact_name, call_at, created_at, batch FROM iris_slack_commands
+    `SELECT id, client_id, kind, contact_id, contact_name, call_at, created_at, batch FROM iris_slack_commands
      WHERE requested_by = $1 AND channel_id = $2 AND thread_ts IS NOT DISTINCT FROM $3 AND status = 'pending'
      ORDER BY created_at DESC LIMIT 1`,
     [message.userId, message.channelId, message.threadTs ?? null]
@@ -408,6 +409,8 @@ export async function handleCommandReply(message: SlackIncomingMessage, loadSett
   const cmd = rows[0];
   if (!cmd) return null;
 
+  // The client the request was prepared for, so a yes can't act on another client's account.
+  const clientId = cmd.client_id;
   const settings = loadSettings(clientId);
   // Re-checked at the moment of acting, not just when asked.
   if (!settings || !settings.allowedUserIds.includes(message.userId)) return null;

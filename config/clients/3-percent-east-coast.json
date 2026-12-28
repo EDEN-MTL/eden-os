@@ -6,6 +6,7 @@
   "retiredOnNote": "Mark and Jacob, 2026-12-01: 3 Percent East Coast is retired from EDEN OS from the start of retiredOn (client-local). No agent works the account: Iris places no calls or texts and queues nothing, Ember sends nothing, Forge and Lens stop syncing and reporting, Scout takes no new leads. Nothing is deleted. Mark first set this to 2026-12-02, then (that evening) said stop now, so retiredOn is 2026-12-01 and finalReportOn keeps the last reports (Iris morning summary, Forge and Lens direct messages) on 2026-12-02. Remove both lines to bring the client back. See shared/retirement.ts.",
   "finalReport": { "dmUserId": "U07H26WUGP5", "note": "Mark, 2026-12-01: Forge and Lens send their final report on the retirement day as a direct message to him (U07H26WUGP5 = Mark Christian Nuada), not to the ops channel (shared/scheduler/final-report.ts)." },
   "industry": "real-estate",
+  "agentNotes": { "scout": "Leads came in through the lead form (the \"LF\" fields), sometimes a survey or Facebook Lead Form, and landed straight in Buyer, Seller, Downsize or Upgrading Leads. Qualification was not a pipeline stage: a lead counted as qualified once tagged \"appt booked\" or \"live transferred\". The team scored on pre-approval; GHL's engagement score, lead_score and urgency_flag were not in use. Nine attribution fields existed on the contact." },
   "market": {
     "city": "St. John's",
     "region": "NL",
