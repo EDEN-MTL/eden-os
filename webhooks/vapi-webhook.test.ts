@@ -1415,6 +1415,18 @@ describe("postLiveTransferToSlack", () => {
     expect(payload.text).toContain("- Townhouse");
   });
 
+  it("posts for a client without Iris from its teamPosts setting, as Iris (Cory Brown)", async () => {
+    iris.loadIrisConfig.mockReturnValue(null);
+
+    await postLiveTransferToSlack("cory-brown", "contact-1");
+
+    const [agent, payload] = slack.sendMessage.mock.calls[0];
+    expect(agent).toBe("iris");
+    expect(payload.channel).toBe("C0BR8F84LUD");
+    expect(payload.text).toContain("Seller Live Transfer for Cory Brown with Brittany Penney");
+    expect(payload.text).toContain("- Townhouse");
+  });
+
   it("falls back to the seller-lead tag for the intent when the lead has no queue row", async () => {
     db.query.mockReset().mockResolvedValueOnce([{ id: "1" }] as never).mockResolvedValue([] as never);
 
