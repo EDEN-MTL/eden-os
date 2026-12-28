@@ -214,23 +214,23 @@ describe("prepareStopCommand", () => {
 
 describe("handleCommandReply — the only thing that ever acts", () => {
   const msg = (text: string, over: Record<string, unknown> = {}) => ({ agentId: "iris", userId: MARK, channelId: "C-calls", text, isDM: false, timestamp: "1", ...over }) as never;
-  const PENDING_CALL = { id: "7", kind: "call", contact_id: "contact-koren", contact_name: "Koren Pye", call_at: new Date("2026-10-14T14:01:00Z"), created_at: new Date(NOW.getTime() - 60_000) };
+  const PENDING_CALL = { id: "7", client_id: "3pc", kind: "call", contact_id: "contact-koren", contact_name: "Koren Pye", call_at: new Date("2026-10-14T14:01:00Z"), created_at: new Date(NOW.getTime() - 60_000) };
 
   it("ignores a message that isn't a yes or a no — it goes on to the model", async () => {
-    expect(await handleCommandReply(msg("what's the weather"), loader, "3pc")).toBeNull();
+    expect(await handleCommandReply(msg("what's the weather"), loader)).toBeNull();
     expect(db.query).not.toHaveBeenCalled();
   });
 
   it("does nothing when the person has no pending request", async () => {
     db.query.mockResolvedValue([]);
-    expect(await handleCommandReply(msg("yes"), loader, "3pc")).toBeNull();
+    expect(await handleCommandReply(msg("yes"), loader)).toBeNull();
     expect(dialPending.scheduleExplicitCallback).not.toHaveBeenCalled();
   });
 
   it("a yes from the same person in the same place queues the call and logs who asked", async () => {
     db.query.mockResolvedValueOnce([PENDING_CALL]).mockResolvedValue([]);
 
-    const reply = await handleCommandReply(msg("yes"), loader, "3pc");
+    const reply = await handleCommandReply(msg("yes"), loader);
 
     expect(dialPending.scheduleExplicitCallback).toHaveBeenCalledWith("3pc", "contact-koren", PENDING_CALL.call_at, true);
     expect(reply).toMatch(/queued the call to Koren Pye/);
@@ -241,7 +241,7 @@ describe("handleCommandReply — the only thing that ever acts", () => {
   it("only looks for a pending command belonging to THIS person, in THIS channel and thread", async () => {
     db.query.mockResolvedValue([]);
 
-    await handleCommandReply(msg("yes", { userId: JACOB, threadTs: "111.222" }), loader, "3pc");
+    await handleCommandReply(msg("yes", { userId: JACOB, threadTs: "111.222" }), loader);
 
     const [sql, params] = db.query.mock.calls[0] as unknown as [string, unknown[]];
     expect(sql).toMatch(/requested_by = \$1 AND channel_id = \$2 AND thread_ts IS NOT DISTINCT FROM \$3 AND status = 'pending'/);
@@ -251,7 +251,7 @@ describe("handleCommandReply — the only thing that ever acts", () => {
   it("a no cancels it and nothing happens", async () => {
     db.query.mockResolvedValueOnce([PENDING_CALL]).mockResolvedValue([]);
 
-    const reply = await handleCommandReply(msg("no"), loader, "3pc");
+    const reply = await handleCommandReply(msg("no"), loader);
 
     expect(reply).toMatch(/cancelled/);
     expect(dialPending.scheduleExplicitCallback).not.toHaveBeenCalled();
@@ -260,7 +260,7 @@ describe("handleCommandReply — the only thing that ever acts", () => {
   it("a yes after the time limit does nothing and says it expired", async () => {
     db.query.mockResolvedValueOnce([{ ...PENDING_CALL, created_at: new Date(NOW.getTime() - 11 * 60_000) }]).mockResolvedValue([]);
 
-    const reply = await handleCommandReply(msg("yes"), loader, "3pc");
+    const reply = await handleCommandReply(msg("yes"), loader);
 
     expect(reply).toMatch(/expired/);
     expect(dialPending.scheduleExplicitCallback).not.toHaveBeenCalled();
@@ -269,7 +269,7 @@ describe("handleCommandReply — the only thing that ever acts", () => {
   it("a yes from someone no longer on the allowed list does nothing", async () => {
     db.query.mockResolvedValueOnce([PENDING_CALL]);
 
-    expect(await handleCommandReply(msg("yes"), () => ({ ...SETTINGS, allowedUserIds: [JACOB] }), "3pc")).toBeNull();
+    expect(await handleCommandReply(msg("yes"), () => ({ ...SETTINGS, allowedUserIds: [JACOB] }))).toBeNull();
     expect(dialPending.scheduleExplicitCallback).not.toHaveBeenCalled();
   });
 
@@ -277,7 +277,7 @@ describe("handleCommandReply — the only thing that ever acts", () => {
     db.query.mockResolvedValueOnce([PENDING_CALL]).mockResolvedValue([]);
     dialPending.scheduleExplicitCallback.mockResolvedValueOnce(false);
 
-    const reply = await handleCommandReply(msg("yes"), loader, "3pc");
+    const reply = await handleCommandReply(msg("yes"), loader);
 
     expect(reply).toMatch(/did NOT queue the call/);
     expect(slack.sendMessage).not.toHaveBeenCalled();
@@ -286,7 +286,7 @@ describe("handleCommandReply — the only thing that ever acts", () => {
   it("a yes to a stop carries it out and says what was done", async () => {
     db.query.mockResolvedValueOnce([{ ...PENDING_CALL, kind: "stop", call_at: null }]).mockResolvedValue([]);
 
-    const reply = await handleCommandReply(msg("yes"), loader, "3pc");
+    const reply = await handleCommandReply(msg("yes"), loader);
 
     expect(stopLead.carryOutStop).toHaveBeenCalledWith("3pc", "contact-koren", MARK);
     expect(reply).toMatch(/I've stopped.*do not call/);
@@ -298,7 +298,7 @@ describe("handleCommandReply — the only thing that ever acts", () => {
     stopLead.carryOutStop.mockResolvedValueOnce({ closedRows: 1, emberStopped: 0, tagged: false });
     db.query.mockResolvedValueOnce([{ ...PENDING_CALL, kind: "stop", call_at: null }]).mockResolvedValue([]);
 
-    const reply = await handleCommandReply(msg("yes"), loader, "3pc");
+    const reply = await handleCommandReply(msg("yes"), loader);
 
     expect(reply).toMatch(/could NOT add the "do not call" tag/);
     expect(reply).not.toMatch(/I've stopped/);
@@ -371,11 +371,27 @@ describe("prepareReviewActionCommand", () => {
 
   it("only a yes queues the call-and-text sweep, and the audit line says it came from the review", async () => {
     db.query
-      .mockResolvedValueOnce([{ id: "9", kind: "review", contact_id: "a", contact_name: "Ann Lee", call_at: null, created_at: new Date(NOW.getTime() - 60_000), batch: [{ id: "a", name: "Ann Lee" }] }])
+      .mockResolvedValueOnce([{ id: "9", client_id: "3pc", kind: "review", contact_id: "a", contact_name: "Ann Lee", call_at: null, created_at: new Date(NOW.getTime() - 60_000), batch: [{ id: "a", name: "Ann Lee" }] }])
       .mockResolvedValue([]);
-    const reply = await handleCommandReply({ text: "yes", userId: MARK, channelId: "C-calls" } as any, loader, "3pc");
+    const reply = await handleCommandReply({ text: "yes", userId: MARK, channelId: "C-calls" } as any, loader);
     expect(dialPending.queueColdLeadSweep).toHaveBeenCalledWith("3pc", ["a"], expect.any(Date));
     expect(reply).toContain("lined up 1");
     expect(slack.sendMessage).toHaveBeenCalledWith("iris", expect.objectContaining({ text: expect.stringContaining("flagged by the lead review") }));
+  });
+});
+
+// A "yes" used to be carried out on a fixed client (3 Percent) whichever client the request had been prepared for.
+describe("handleCommandReply — the client comes from the request itself", () => {
+  it("queues the call on the client the request was prepared for", async () => {
+    db.query
+      .mockResolvedValueOnce([{ id: "7", client_id: "cory-brown", kind: "call", contact_id: "c-1", contact_name: "Pat Doe", call_at: null, created_at: new Date() }])
+      .mockResolvedValue([]);
+    const asked: string[] = [];
+    await handleCommandReply({ text: "yes", userId: MARK, channelId: "C-calls" } as any, (clientId) => {
+      asked.push(clientId);
+      return { allowedUserIds: [MARK], confirmTtlMinutes: 10, timezone: "America/Edmonton", humanHandsOffDays: 7 };
+    });
+    expect(asked).toEqual(["cory-brown"]);
+    expect(dialPending.scheduleExplicitCallback).toHaveBeenCalledWith("cory-brown", "c-1", expect.any(Date), true);
   });
 });

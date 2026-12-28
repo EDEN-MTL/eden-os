@@ -3,6 +3,7 @@
   "clientName": "Mark's Realty",
   "clientNameNote": "Mark, 2026-09-04: GHL location itself is named 'EDEN Sub Account one' (a fresh test sub-account, created 2026-09-03, snapshotId CEfbOOpCoOJQWAwQipLD) — the clientId slug is derived from that GHL name per Mark's instruction, but the brand Iris actually speaks as on calls is 'Mark's Realty', given explicitly for this test.",
   "industry": "real-estate",
+  "testAccount": true,
   "market": {
     "city": "Toronto",
     "region": "ON",

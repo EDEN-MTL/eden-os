@@ -159,22 +159,22 @@ describe("the Slack commands", () => {
   it("queues the whole list only after the same person says yes", async () => {
     dial.queueColdLeadSweep.mockResolvedValue([{ contactId: "amanda", name: "Amanda Marie", callAfter: NOW }]);
     db.query.mockImplementation(async (...args: unknown[]) =>
-      /SELECT id, kind, contact_id/.test(String(args[0]))
-        ? [{ id: "5", kind: "followup", contact_id: "amanda", contact_name: "Amanda Marie", call_at: new Date(NOW.getTime() + 120_000), created_at: new Date(), batch: [{ id: "amanda", name: "Amanda Marie" }] }]
+      /SELECT id, client_id, kind, contact_id/.test(String(args[0]))
+        ? [{ id: "5", client_id: "c", kind: "followup", contact_id: "amanda", contact_name: "Amanda Marie", call_at: new Date(NOW.getTime() + 120_000), created_at: new Date(), batch: [{ id: "amanda", name: "Amanda Marie" }] }]
         : []
     );
-    const reply = await handleCommandReply({ text: "yes", userId: MARK, channelId: "C1", threadTs: undefined } as any, loader, "c");
+    const reply = await handleCommandReply({ text: "yes", userId: MARK, channelId: "C1", threadTs: undefined } as any, loader);
     expect(dial.queueColdLeadSweep).toHaveBeenCalledWith("c", ["amanda"], expect.any(Date));
     expect(reply).toMatch(/lined up 1: Amanda Marie/);
   });
 
   it("a no cancels without queuing anyone", async () => {
     db.query.mockImplementation(async (...args: unknown[]) =>
-      /SELECT id, kind, contact_id/.test(String(args[0]))
-        ? [{ id: "5", kind: "followup", contact_id: "amanda", contact_name: "Amanda Marie", call_at: null, created_at: new Date(), batch: [{ id: "amanda", name: "Amanda Marie" }] }]
+      /SELECT id, client_id, kind, contact_id/.test(String(args[0]))
+        ? [{ id: "5", client_id: "c", kind: "followup", contact_id: "amanda", contact_name: "Amanda Marie", call_at: null, created_at: new Date(), batch: [{ id: "amanda", name: "Amanda Marie" }] }]
         : []
     );
-    await handleCommandReply({ text: "no", userId: MARK, channelId: "C1" } as any, loader, "c");
+    await handleCommandReply({ text: "no", userId: MARK, channelId: "C1" } as any, loader);
     expect(dial.queueColdLeadSweep).not.toHaveBeenCalled();
   });
 });

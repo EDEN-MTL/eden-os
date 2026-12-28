@@ -3,6 +3,7 @@ import { appendHistory, loadHistory } from "../shared/conversation-memory";
 import { loadNotes, saveNote } from "../shared/agent-notes";
 import { downloadFile, getUserRealName, sendMessage } from "../shared/slack";
 import { AgentId, SlackIncomingMessage } from "../shared/types";
+import { clientRosterPrompt } from "../shared/clients";
 
 const MAX_TOOL_TURNS = 6;
 
@@ -221,7 +222,7 @@ export abstract class BaseAgent {
     // live: Forge told Jacob it forgets everything, despite history above
     // this turn proving otherwise. Appended here, not baked into any one
     // agent's getSystemPrompt(), so every agent inherits the correction.
-    let systemPrompt = `${this.getSystemPrompt(context)}\n\nYour conversation with this specific person, in this specific channel/DM/thread, is saved durably and reloaded on every message here — including across restarts and deploys. If asked whether you remember things, the honest answer is yes for this ongoing conversation (the messages above this one, if any, are it). You do NOT have access to conversations happening in a different channel, thread, or DM. Separately, you have a save_note tool for anything that should be remembered across EVERY conversation, not just this one — use it when asked to remember something long-term.`;
+    let systemPrompt = `${this.getSystemPrompt(context)}\n\n${clientRosterPrompt(this.id)}\n\nYour conversation with this specific person, in this specific channel/DM/thread, is saved durably and reloaded on every message here — including across restarts and deploys. If asked whether you remember things, the honest answer is yes for this ongoing conversation (the messages above this one, if any, are it). You do NOT have access to conversations happening in a different channel, thread, or DM. Separately, you have a save_note tool for anything that should be remembered across EVERY conversation, not just this one — use it when asked to remember something long-term.`;
     if (notes.length > 0) {
       systemPrompt += `\n\nNotes you've saved for yourself in past conversations (true across every channel and session, not just this one):\n${notes.map((n) => `- ${n}`).join("\n")}`;
     }
